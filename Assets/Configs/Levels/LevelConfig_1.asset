@@ -14,4 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   levelName: Level_1
   levelIndex: 1
-  maxTurns: 3
+  maxTurns: 2
+  nextSceneName: 
+  nextSceneIndex: -1
