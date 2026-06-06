@@ -1,3 +1,5 @@
+using TMPro;
+using TimeClone.Level;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,6 +9,7 @@ namespace TimeClone.UI
     {
         [SerializeField] private int levelSceneIndex;
         [SerializeField] private MainMenuManager menuManager;
+        [SerializeField] private TextMeshProUGUI bestTimeLabel;
 
         private void Start()
         {
@@ -20,6 +23,39 @@ namespace TimeClone.UI
             {
                 button.onClick.AddListener(() => menuManager.OnLevelButtonPressed(levelSceneIndex));
             }
+
+            RefreshBestTimeLabel();
+        }
+
+        private void OnEnable()
+        {
+            RefreshBestTimeLabel();
+        }
+
+        public void RefreshBestTimeLabel()
+        {
+            if (bestTimeLabel == null)
+            {
+                return;
+            }
+
+            if (LevelBestTimeSession.TryGetBestTime(levelSceneIndex, out float bestSeconds))
+            {
+                bestTimeLabel.gameObject.SetActive(true);
+                bestTimeLabel.text = $"Best time: {FormatSeconds(bestSeconds)} seconds";
+            }
+            else
+            {
+                bestTimeLabel.text = string.Empty;
+                bestTimeLabel.gameObject.SetActive(false);
+            }
+        }
+
+        private static string FormatSeconds(float seconds)
+        {
+            return seconds < 10f
+                ? seconds.ToString("0.0")
+                : Mathf.CeilToInt(seconds).ToString();
         }
     }
 }
