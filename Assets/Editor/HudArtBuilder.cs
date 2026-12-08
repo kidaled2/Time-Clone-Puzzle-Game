@@ -43,7 +43,7 @@ public static class HudArtBuilder
     private static readonly string[] LevelScenes =
     {
         "Level_1", "Level_2", "Level_3", "Level_4", "Level_5", "Level_6",
-        "Level_7", "Level_8", "Level_9", "Level_10", "Level_11", "Level_12", "_LevelTemplate",
+        "Level_7", "Level_8", "Level_9", "Level_10", "Level_11", "Level_12", "Level_Tutorial", "_LevelTemplate",
     };
 
     [MenuItem("Temporal Echo/Art/Build HUD (All Levels)")]
@@ -112,6 +112,12 @@ public static class HudArtBuilder
         StyleIconButton(safeArea.Find("ResetButton"), frame, fill, -334f);
         StyleIconButton(safeArea.Find("PauseButton"), frame, fill, -438f);
         StyleCloneButton(safeArea.Find("CloneButton"));
+        var tutorialGuide = Object.FindFirstObjectByType<TimeClone.UI.TutorialGuide>(FindObjectsInactive.Include);
+        if (tutorialGuide != null)
+        {
+            BuildTutorialCard(tutorialGuide, safeArea, frame, fill);
+        }
+
         BuildCompleteBanner(canvas, frame, fill);
         StylePauseMenu(canvas.Find("PauseMenuPanel"), frame, fill);
         // Opens as a popup just below the pause card instead of covering the quit button.
@@ -395,6 +401,55 @@ public static class HudArtBuilder
         serialized.ApplyModifiedPropertiesWithoutUndo();
 
         root.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// Hint card for the tutorial level, inside the safe area. TutorialGuide sizes and places it at runtime
+    /// along the bottom edge, beside or above the CLONE button, so it never covers the board's centre.
+    /// </summary>
+    private static void BuildTutorialCard(TimeClone.UI.TutorialGuide guide, RectTransform safeArea, Sprite frame, Sprite fill)
+    {
+        Transform existing = safeArea.Find("TutorialHintCard");
+        RectTransform card = existing != null
+            ? (RectTransform)existing
+            : new GameObject("TutorialHintCard", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+        card.SetParent(safeArea, false);
+        card.anchorMin = card.anchorMax = new Vector2(0.5f, 0f);
+        card.pivot = new Vector2(0.5f, 0f);
+        card.anchoredPosition = new Vector2(0f, 16f);
+        card.sizeDelta = new Vector2(1000f, 160f);
+        card.localScale = Vector3.one;
+        card.GetComponent<Image>().raycastTarget = false;
+        StylePanel(card, frame, fill, Cyan, 0.8f);
+        card.GetComponent<Image>().color = new Color(Navy.r, Navy.g, Navy.b, 0.9f);
+
+        var group = card.GetComponent<CanvasGroup>();
+        if (group == null)
+        {
+            group = card.gameObject.AddComponent<CanvasGroup>();
+        }
+
+        group.interactable = false;
+        group.blocksRaycasts = false;
+
+        TextMeshProUGUI step = EnsureText(card, "StepLabel", "TUTORIAL  1/5", 22f, LabelCyan);
+        step.fontStyle = FontStyles.Bold;
+        step.characterSpacing = 8f;
+        step.alignment = TextAlignmentOptions.TopLeft;
+
+        TextMeshProUGUI body = EnsureText(card, "HintText", "Move one tile at a time.", 32f, TextWhite);
+        body.textWrappingMode = TextWrappingModes.Normal;
+        body.alignment = TextAlignmentOptions.TopLeft;
+        body.lineSpacing = 4f;
+
+        var serialized = new SerializedObject(guide);
+        serialized.FindProperty("card").objectReferenceValue = card;
+        serialized.FindProperty("canvasGroup").objectReferenceValue = group;
+        serialized.FindProperty("stepLabel").objectReferenceValue = step;
+        serialized.FindProperty("bodyLabel").objectReferenceValue = body;
+        Transform cloneButton = safeArea.Find("CloneButton");
+        serialized.FindProperty("cloneButton").objectReferenceValue = cloneButton;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 
     private static void StyleAudioPanel(Transform panel, Sprite frame, Sprite fill, Sprite pip, Vector2? position)
