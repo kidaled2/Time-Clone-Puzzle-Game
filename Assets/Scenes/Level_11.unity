@@ -2913,26 +2913,6 @@ PrefabInstance:
       propertyPath: nextSceneIndex
       value: 12
       objectReference: {fileID: 0}
-    - target: {fileID: 2256776146957795892, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
-      propertyPath: m_TextStyleHashCode
-      value: -1183493901
-      objectReference: {fileID: 0}
-    - target: {fileID: 2567457862946581696, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -0.68000007
-      objectReference: {fileID: 0}
-    - target: {fileID: 2567457862946581696, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.85264015
-      objectReference: {fileID: 0}
-    - target: {fileID: 2567457862946581696, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.52249855
-      objectReference: {fileID: 0}
-    - target: {fileID: 2567457862946581696, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
     - target: {fileID: 4539227401191506203, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
       propertyPath: m_Name
       value: LevelExit
@@ -2984,10 +2964,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 2595065601627246337, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
 --- !u!114 &573186348 stripped
 MonoBehaviour:

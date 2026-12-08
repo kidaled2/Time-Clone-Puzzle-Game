@@ -98,6 +98,7 @@ public class SlidingDoor : MonoBehaviour
         }
 
         isOpen = true;
+        ApplyVisuals();
         if (doorCollider != null)
         {
             doorCollider.enabled = false;
@@ -140,6 +141,7 @@ public class SlidingDoor : MonoBehaviour
         }
 
         isOpen = false;
+        ApplyVisuals();
         if (doorCollider != null)
         {
             doorCollider.enabled = true;
@@ -236,21 +238,25 @@ public class SlidingDoor : MonoBehaviour
         return matches.ToArray();
     }
 
+    /// <summary>
+    /// Closed doors glow in their mechanic colour (panel circuit lines and frame trim); an open door dims
+    /// so the eye reads it as passable. Each state maps to one shared cached material.
+    /// </summary>
     private void ApplyVisuals()
     {
-        ApplyColor(panelRenderers, MechanicColorPalette.GetDoorPanelColor(colorVariant), false);
-        ApplyColor(accentRenderers, MechanicColorPalette.GetAccent(colorVariant), true);
-        ApplyColor(frameRenderers, MechanicColorPalette.GetFrameColor(), false);
+        Color accent = MechanicColorPalette.GetAccent(colorVariant);
+        ApplyColor(panelRenderers, MechanicColorPalette.GetDoorPanelColor(colorVariant), accent * (isOpen ? 0.15f : 0.6f));
+        ApplyColor(accentRenderers, accent, accent * (isOpen ? 0.18f : 0.65f));
+        ApplyColor(frameRenderers, MechanicColorPalette.GetFrameColor(), Color.black);
     }
 
-    private void ApplyColor(MeshRenderer[] renderers, Color color, bool emissive)
+    private void ApplyColor(MeshRenderer[] renderers, Color color, Color emissionColor)
     {
         if (renderers == null)
         {
             return;
         }
 
-        Color emissionColor = emissive ? color * 0.65f : Color.black;
         emissionColor.a = 1f;
 
         foreach (MeshRenderer renderer in renderers)
@@ -282,6 +288,7 @@ public class SlidingDoor : MonoBehaviour
         StopAllCoroutines();
         slideCoroutine = null;
         isOpen = false;
+        ApplyVisuals();
 
         if (leftPanel != null)
         {
