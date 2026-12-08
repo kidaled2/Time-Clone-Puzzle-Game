@@ -16,6 +16,8 @@ public class ExitPortalAnimator : MonoBehaviour
 
     private Vector3 haloRestPosition;
     private Vector3 beamRestScale;
+    private float completionStartTime = -1f;
+    private float haloAngle;
 
     private void Awake()
     {
@@ -30,19 +32,30 @@ public class ExitPortalAnimator : MonoBehaviour
         }
     }
 
+    /// <summary>Level-complete surge: the halo spins up, rises and widens, and the beam swells.</summary>
+    public void PlayCompletion()
+    {
+        completionStartTime = Time.time;
+    }
+
     private void Update()
     {
         float time = Time.time;
+        float surge = completionStartTime >= 0f ? Mathf.SmoothStep(0f, 1f, (time - completionStartTime) / 0.6f) : 0f;
+
         if (halo != null)
         {
-            halo.localPosition = haloRestPosition + Vector3.up * (Mathf.Sin(time * haloBobSpeed) * haloBobHeight);
-            halo.localRotation = Quaternion.Euler(0f, time * haloSpinSpeed, 0f);
+            float spin = haloSpinSpeed * (1f + surge * 5f);
+            halo.localPosition = haloRestPosition + Vector3.up * (Mathf.Sin(time * haloBobSpeed) * haloBobHeight + surge * 0.6f);
+            haloAngle = Mathf.Repeat(haloAngle + spin * Time.deltaTime, 360f);
+            halo.localRotation = Quaternion.Euler(0f, haloAngle, 0f);
+            halo.localScale = Vector3.one * (1f + surge * 1.4f);
         }
 
         if (beamRenderer != null)
         {
-            float pulse = 1f + Mathf.Sin(time * beamPulseSpeed) * beamPulseAmount;
-            beamRenderer.transform.localScale = new Vector3(beamRestScale.x * pulse, beamRestScale.y, beamRestScale.z * pulse);
+            float pulse = (1f + Mathf.Sin(time * beamPulseSpeed) * beamPulseAmount) * (1f + surge * 0.8f);
+            beamRenderer.transform.localScale = new Vector3(beamRestScale.x * pulse, beamRestScale.y * (1f + surge * 0.5f), beamRestScale.z * pulse);
         }
     }
 }

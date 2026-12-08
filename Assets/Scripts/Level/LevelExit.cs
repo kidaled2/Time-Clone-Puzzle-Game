@@ -12,6 +12,8 @@ public class LevelExit : MonoBehaviour
     [SerializeField] private string nextSceneName = string.Empty;
     [SerializeField] private int nextSceneIndex = -1;
     [SerializeField] private float completionDelay = 1.2f;
+    [Tooltip("The last part of the completion delay fades the screen out before the next level loads.")]
+    [SerializeField] private float fadeOutDuration = 0.35f;
 
     [Header("References")]
     [SerializeField] private Light exitLight;
@@ -62,7 +64,7 @@ public class LevelExit : MonoBehaviour
         }
 
         isTriggered = true;
-        StartCoroutine(CompleteLevel());
+        StartCoroutine(CompleteLevel(other));
     }
 
     /// <summary>
@@ -75,7 +77,7 @@ public class LevelExit : MonoBehaviour
         isTriggered = false;
     }
 
-    private IEnumerator CompleteLevel()
+    private IEnumerator CompleteLevel(Collider other)
     {
         Debug.Log("[LevelExit] Level complete!");
 
@@ -109,7 +111,23 @@ public class LevelExit : MonoBehaviour
             exitLight.color = Color.white;
         }
 
-        yield return new WaitForSeconds(completionDelay);
+        ExitPortalAnimator portal = GetComponentInParent<ExitPortalAnimator>();
+        if (portal != null)
+        {
+            portal.PlayCompletion();
+        }
+
+        ActorSquashStretch playerSquash = other != null ? other.GetComponentInParent<ActorSquashStretch>() : null;
+        if (playerSquash != null)
+        {
+            playerSquash.PlayStep(0.45f);
+        }
+
+        // Same total delay as before; the fade only uses its tail end.
+        float fade = Mathf.Clamp(fadeOutDuration, 0f, completionDelay);
+        yield return new WaitForSeconds(completionDelay - fade);
+        ScreenFader.FadeOut(fade);
+        yield return new WaitForSeconds(fade);
         LoadNextLevel();
     }
 
