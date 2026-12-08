@@ -30,6 +30,9 @@ public class LevelResetManager : MonoBehaviour
     [SerializeField] private Material cloneMaterial2Body;
     [SerializeField] private Material cloneMaterial2Rim;
 
+    // One flash-capable body material per clone slot, reused for every respawn in this scene.
+    private readonly List<Material> cloneBodyRuntimeMaterials = new List<Material>(2);
+
     [Header("Exit")]
     [SerializeField] private LevelExit levelExit;
 
@@ -75,6 +78,16 @@ public class LevelResetManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        for (int i = 0; i < cloneBodyRuntimeMaterials.Count; i++)
+        {
+            if (cloneBodyRuntimeMaterials[i] != null)
+            {
+                Destroy(cloneBodyRuntimeMaterials[i]);
+            }
+        }
+
+        cloneBodyRuntimeMaterials.Clear();
+
         if (endTurnControl != null)
         {
             endTurnControl.onClick.RemoveListener(EndTurn);
@@ -372,6 +385,31 @@ public class LevelResetManager : MonoBehaviour
                Vector3.SqrMagnitude(a.worldPosition - b.worldPosition) <= positionTolerance * positionTolerance;
     }
 
+    private Material GetCloneBodyRuntimeMaterial(int index, Material source)
+    {
+        if (source == null)
+        {
+            return null;
+        }
+
+        while (cloneBodyRuntimeMaterials.Count <= index)
+        {
+            cloneBodyRuntimeMaterials.Add(null);
+        }
+
+        Material runtimeMaterial = cloneBodyRuntimeMaterials[index];
+        if (runtimeMaterial == null)
+        {
+            // The step flash animates emission, so the clone needs its own copy instead of editing the asset.
+            runtimeMaterial = new Material(source) { name = source.name + " (Runtime)" };
+            runtimeMaterial.EnableKeyword("_EMISSION");
+            runtimeMaterial.SetColor("_EmissionColor", Color.black);
+            cloneBodyRuntimeMaterials[index] = runtimeMaterial;
+        }
+
+        return runtimeMaterial;
+    }
+
     private void SpawnClone(int index, List<MovementFrame> frames)
     {
         if (clonePrefab == null)
@@ -403,6 +441,9 @@ public class LevelResetManager : MonoBehaviour
             rimMaterial = cloneMaterial1Rim;
         }
 
+        Material sourceBodyMaterial = bodyMaterial;
+        bodyMaterial = GetCloneBodyRuntimeMaterial(index, bodyMaterial);
+
         controller.Initialize(
             actorId: $"Clone_{index + 1}",
             frames: frames,
@@ -416,7 +457,7 @@ public class LevelResetManager : MonoBehaviour
         {
             if (bodyMaterial != null)
             {
-                VFXManager.Instance.PlayCloneSpawn(playerStart, bodyMaterial.color);
+                VFXManager.Instance.PlayCloneSpawn(playerStart, sourceBodyMaterial.color);
             }
             else
             {

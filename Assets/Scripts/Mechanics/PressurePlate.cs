@@ -58,7 +58,6 @@ public class PressurePlate : MonoBehaviour
             pairedDoor.SetVariant(colorVariant);
         }
 
-        propertyBlock = new MaterialPropertyBlock();
         ApplyStaticVisuals();
         SetSurfaceColor(MechanicColorPalette.GetPlateInactiveColor(colorVariant));
     }
@@ -144,7 +143,7 @@ public class PressurePlate : MonoBehaviour
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
-            SetSurfaceColor(Color.Lerp(start, target, elapsed / duration));
+            SetAnimatedSurfaceColor(Color.Lerp(start, target, elapsed / duration));
             yield return null;
         }
 
@@ -187,25 +186,47 @@ public class PressurePlate : MonoBehaviour
     private void SetSurfaceColor(Color color)
     {
         currentSurfaceColor = color;
+        if (plateRenderer != null)
+        {
+            // Resting colours use the shared tinted material; drop the temporary fade override.
+            plateRenderer.SetPropertyBlock(null);
+        }
+
         SetRendererColor(plateRenderer, color, true);
     }
 
-    private void SetRendererColor(MeshRenderer renderer, Color color, bool emissive)
+    /// <summary>Per-frame colour during the 0.2 s fade, kept on a property block so no material is created per frame.</summary>
+    private void SetAnimatedSurfaceColor(Color color)
+    {
+        currentSurfaceColor = color;
+        if (plateRenderer == null)
+        {
+            return;
+        }
+
+        propertyBlock ??= new MaterialPropertyBlock();
+        plateRenderer.GetPropertyBlock(propertyBlock);
+        propertyBlock.SetColor(BaseColorId, color);
+        propertyBlock.SetColor(ColorId, color);
+        propertyBlock.SetColor(EmissionColorId, GetEmission(color, true));
+        plateRenderer.SetPropertyBlock(propertyBlock);
+    }
+
+    private static void SetRendererColor(MeshRenderer renderer, Color color, bool emissive)
     {
         if (renderer == null)
         {
             return;
         }
 
-        propertyBlock ??= new MaterialPropertyBlock();
+        renderer.sharedMaterial = MechanicMaterialCache.Get(renderer.sharedMaterial, color, GetEmission(color, emissive));
+    }
+
+    private static Color GetEmission(Color color, bool emissive)
+    {
         Color emissionColor = emissive ? color * 0.5f : Color.black;
         emissionColor.a = 1f;
-
-        renderer.GetPropertyBlock(propertyBlock);
-        propertyBlock.SetColor(BaseColorId, color);
-        propertyBlock.SetColor(ColorId, color);
-        propertyBlock.SetColor(EmissionColorId, emissionColor);
-        renderer.SetPropertyBlock(propertyBlock);
+        return emissionColor;
     }
 
     /// <summary>
