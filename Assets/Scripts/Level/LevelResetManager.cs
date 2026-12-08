@@ -52,6 +52,8 @@ public class LevelResetManager : MonoBehaviour
     private bool isLevelComplete;
     private bool hasWarnedMissingCloneCounterUI;
     private bool waitingForFirstMove;
+    private bool recordingStartedAtTurnStart;
+    private float turnRecordingStartTime;
     private bool hasPendingFirstMoveFrame;
     private MovementFrame pendingFirstMoveFrame;
     private Button endTurnControl;
@@ -302,6 +304,22 @@ public class LevelResetManager : MonoBehaviour
 
         waitingForFirstMove = true;
         hasPendingFirstMoveFrame = false;
+        recordingStartedAtTurnStart = false;
+
+        // Once clones exist they replay from the start of the turn, and the player's recording
+        // shares that clock so the next turn replays every actor with the same relative timing.
+        // Turn 1 has no clones, so its recording still starts with the first move.
+        if (HasActiveClones())
+        {
+            if (recorder != null)
+            {
+                recorder.StartRecording();
+            }
+
+            turnRecordingStartTime = Time.time;
+            recordingStartedAtTurnStart = true;
+            StartActiveCloneReplays();
+        }
 
         if (inputHandler != null)
         {
@@ -334,22 +352,32 @@ public class LevelResetManager : MonoBehaviour
         }
 
         waitingForFirstMove = false;
-        pendingFirstMoveFrame = new MovementFrame(0f, inputDirection, targetPosition);
+        float firstMoveTime = recordingStartedAtTurnStart ? Time.time - turnRecordingStartTime : 0f;
+        pendingFirstMoveFrame = new MovementFrame(firstMoveTime, inputDirection, targetPosition);
         hasPendingFirstMoveFrame = true;
 
-        if (recorder != null)
+        if (recorder != null && !recordingStartedAtTurnStart)
         {
             recorder.StartRecording();
         }
-
-        // Clones share the player's recording clock: replay starts with the first accepted move,
-        // so time spent thinking before that move never shifts one clone against another.
-        StartActiveCloneReplays();
 
         if (turnTimer != null && !turnTimer.IsRunning)
         {
             turnTimer.ResumeTimer();
         }
+    }
+
+    private bool HasActiveClones()
+    {
+        for (int i = 0; i < activeClones.Count; i++)
+        {
+            if (activeClones[i] != null)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void StartActiveCloneReplays()

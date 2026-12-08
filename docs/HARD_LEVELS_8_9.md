@@ -40,7 +40,7 @@ Başlangıç (0,-3). Servis odası batıdaki (2,-3) duvarı ve tahta sınırlar�
 2. Önce `W` ile kayıt başlat. **11 saniye bekle.** Sonra `W D3 S2` ile kontrol 2'ye git ve klon oluştur.
 3. `A3 W4 D6 W2 A2` ile sağ platformdan ikinci boşluğun doğu kenarına ulaş. Kutunun (0,3)'e yerleşmesini bekle; `A4` ile çık. (-2,3) kapısı henüz kapalıysa (-1,3) üzerinde ikinci klonu bekle.
 
-İlk geçiş kutu ilk boşluğu terk etmeden yapılmalıdır. Sağ platform güvenli bir bekleme yeridir; ikinci köprü sonradan kalıcı olarak kurulur. İkinci klonun beklemesi ilk geçerli hamleden **sonra** olmalıdır; ilk hamleden önceki düşünme süresi kaydedilmez. Gecikme verilmezse servis kapısına çok erken ulaşılır. Mevcut engellenen klon adımını atlama davranışına güvenilen bir çözüm kullanılmaz.
+İlk geçiş kutu ilk boşluğu terk etmeden yapılmalıdır. Sağ platform güvenli bir bekleme yeridir; ikinci köprü sonradan kalıcı olarak kurulur. İkinci klonun turunda kayıt tur başında başlar; bu yüzden ilk hamleden önce beklenen süre de kayda girer ve gecikme olarak sayılır. Gecikme verilmezse servis kapısına çok erken ulaşılır. Mevcut engellenen klon adımını atlama davranışına güvenilen bir çözüm kullanılmaz.
 
 Alternatif geçerli kayıtlar mümkündür; test rotası tek zorunlu çözüm olarak sunulmaz. Kutunun yanlış yönde ya da fazla itilmesi yeniden deneme gerektirebilir. Mevcut reset akışı kayıtları, kutuyu ve mekanizmaları temizler.
 

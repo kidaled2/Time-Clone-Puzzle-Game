@@ -141,9 +141,9 @@ namespace TemporalEcho.Tests
             yield return CloneTurn();
             yield return new WaitForSeconds(0.6f);
 
-            // Clones wait at the start until the final-turn player's first move.
-            AssertCell(GameObject.Find("Clone_1"), 0, -3);
-            AssertCell(GameObject.Find("Clone_2"), 0, -3);
+            // Clones start replaying with the turn; the box is untouched until the player pushes it.
+            Assert.That(GameObject.Find("Clone_1"), Is.Not.Null);
+            Assert.That(GameObject.Find("Clone_2"), Is.Not.Null);
             AssertCell(GameObject.Find("Box"), 2, 0);
         }
 
