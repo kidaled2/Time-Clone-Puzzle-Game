@@ -12,6 +12,8 @@ public class CloneController : MonoBehaviour, IActorTag
     [SerializeField] private MeshRenderer visualRenderer;
     [SerializeField] private MeshRenderer rimRenderer;
     [SerializeField] private MeshRenderer[] additionalBodyRenderers;
+    [Tooltip("Glowing parts (eyes, antenna tip) that take the clone's rim colour.")]
+    [SerializeField] private MeshRenderer[] glowRenderers;
     [SerializeField] private LayerMask wallLayerMask;
     [SerializeField] private Vector3 obstacleCheckHalfExtents = new Vector3(0.35f, 0.5f, 0.35f);
     [SerializeField, Min(0f)] private float obstacleCheckVerticalOffset = 0.3f;
@@ -36,6 +38,7 @@ public class CloneController : MonoBehaviour, IActorTag
     private Coroutine spawnRoutine;
     private Coroutine flashRoutine;
     private PlayerMovementTrailController movementTrail;
+    private ActorSquashStretch squashStretch;
 
 #if DOTWEEN
     private Tween spawnTween;
@@ -49,6 +52,7 @@ public class CloneController : MonoBehaviour, IActorTag
         TryAssignWallLayerIfUnset();
         TryAssignGroundLayerIfUnset();
         spawnRestScale = transform.localScale;
+        squashStretch = GetComponent<ActorSquashStretch>();
         movementTrail = GetComponent<PlayerMovementTrailController>();
         if (movementTrail == null)
         {
@@ -103,9 +107,25 @@ public class CloneController : MonoBehaviour, IActorTag
             }
         }
 
-        if (rimRenderer != null && rimMat != null)
+        if (rimMat != null)
         {
-            rimRenderer.sharedMaterial = rimMat;
+            // The hologram shader draws the rim itself; the rim material still supplies the step flash colour.
+            if (rimRenderer != null)
+            {
+                rimRenderer.sharedMaterial = rimMat;
+            }
+
+            if (glowRenderers != null)
+            {
+                for (int i = 0; i < glowRenderers.Length; i++)
+                {
+                    if (glowRenderers[i] != null)
+                    {
+                        glowRenderers[i].sharedMaterial = rimMat;
+                    }
+                }
+            }
+
             stepFlashColor = rimMat.HasProperty("_EmissionColor")
                 ? rimMat.GetColor("_EmissionColor")
                 : rimMat.color;
@@ -182,6 +202,11 @@ public class CloneController : MonoBehaviour, IActorTag
             }
 
             PlayStepFlash();
+            if (squashStretch != null)
+            {
+                squashStretch.PlayStep(1f / moveSpeed);
+            }
+
             yield return StartCoroutine(MoveToTarget(target));
         }
 

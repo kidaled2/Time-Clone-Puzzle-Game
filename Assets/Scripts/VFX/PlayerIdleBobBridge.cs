@@ -5,6 +5,7 @@ public class PlayerIdleBobBridge : MonoBehaviour
 {
     [SerializeField] private PlayerMovementController movementController;
     [SerializeField] private IdleHeadBob idleHeadBob;
+    [SerializeField] private ActorSquashStretch squashStretch;
 
     private bool wasMoving;
     private float movingTimer;
@@ -19,6 +20,11 @@ public class PlayerIdleBobBridge : MonoBehaviour
         if (idleHeadBob == null)
         {
             idleHeadBob = GetComponent<IdleHeadBob>();
+        }
+
+        if (squashStretch == null)
+        {
+            squashStretch = GetComponent<ActorSquashStretch>();
         }
     }
 
@@ -46,6 +52,11 @@ public class PlayerIdleBobBridge : MonoBehaviour
         if (idleHeadBob != null)
         {
             idleHeadBob.OnMovementStart();
+        }
+
+        if (squashStretch != null && movementController != null)
+        {
+            squashStretch.PlayStep(movementController.StepDuration);
         }
 
         wasMoving = true;
