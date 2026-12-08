@@ -129,6 +129,12 @@ public class LevelExit : MonoBehaviour
             playerSquash.PlayStep(0.45f);
         }
 
+        PlayerEyeExpressions playerEyes = other != null ? other.GetComponentInParent<PlayerEyeExpressions>() : null;
+        if (playerEyes != null)
+        {
+            playerEyes.PlayHappy();
+        }
+
         // Same total delay as before; the fade only uses its tail end.
         float fade = Mathf.Clamp(fadeOutDuration, 0f, completionDelay);
         yield return new WaitForSeconds(completionDelay - fade);

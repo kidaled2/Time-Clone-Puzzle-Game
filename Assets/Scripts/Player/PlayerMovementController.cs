@@ -52,6 +52,9 @@ namespace TimeClone.Player
         public string ActorId => "Player";
         public event Action<Vector2, Vector3> OnMoveConfirmed;
 
+        /// <summary>Raised when a move is refused by a wall, closed door or other blocker.</summary>
+        public event Action OnMoveBlocked;
+
         /// <summary>Seconds one grid step takes.</summary>
         public float StepDuration => movementSpeed > 0f ? gridStepDistance / movementSpeed : 0f;
 
@@ -576,6 +579,8 @@ namespace TimeClone.Player
 
         private void TryPlayBlockedBump(Vector3 worldDirection)
         {
+            OnMoveBlocked?.Invoke();
+
             if (!playBlockedBump || bumpDistance <= 0f || visualTransform == null || visualTransform == transform)
             {
                 return;
