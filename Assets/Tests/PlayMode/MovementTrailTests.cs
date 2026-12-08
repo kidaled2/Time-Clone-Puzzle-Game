@@ -107,15 +107,17 @@ namespace TemporalEcho.Tests
 
             keyboard = InputSystem.AddDevice<Keyboard>();
             yield return Press(Key.R);
+            yield return new WaitForSeconds(0.5f);
+            yield return Press(Key.A); // Clones replay from the player's first move.
             yield return WaitFor(() => ActorHasTrail("Clone_1"));
             MeshRenderer[] firstTrails = MotionTrails(GameObject.Find("Clone_1"));
             Assert.That(firstTrails.Length, Is.InRange(1, 4));
             AssertTint(firstTrails, Color.cyan);
 
-            yield return new WaitForSeconds(0.3f);
-            yield return Press(Key.A);
-            yield return new WaitForSeconds(0.2f);
+            yield return new WaitForSeconds(0.5f);
             yield return Press(Key.R);
+            yield return new WaitForSeconds(0.5f);
+            yield return Press(Key.W);
             yield return WaitFor(() => ActorHasTrail("Clone_2"));
             MeshRenderer[] secondTrails = MotionTrails(GameObject.Find("Clone_2"));
             Assert.That(secondTrails.Length, Is.EqualTo(firstTrails.Length));

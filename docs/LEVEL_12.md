@@ -9,8 +9,8 @@
 W kuzey, S güney, A batı, D doğudur. Örneğin `D×2` doğuya iki adım demektir.
 
 1. `A S` ile turkuaz plakaya git ve birinci klonu oluştur.
-2. İlk kapı açılınca `W A W×2 D×2` ile ilk kasayı iki kare doğuya it. `S D W` ile etrafından dolaşıp kuzeye it. `D W×2` ile ikinci kasayı yoldan çıkar, mor plakaya bas ve ikinci klonu oluştur.
-3. İki klon plakalarına ulaştıktan sonra `W A W×2 D×4 W D×2` ile temizlenen koridordan çık.
+2. `W A` ile turkuaz kapının önüne gel. Birinci klon ilk hamlenle birlikte yürür; kapı açılınca `W×2 D×2` ile ilk kasayı iki kare doğuya it. `S D W` ile etrafından dolaşıp kuzeye it. `D W×2` ile ikinci kasayı yoldan çıkar, mor plakaya bas ve ikinci klonu oluştur.
+3. `W A` ile klonları başlat. İki klon plakalarına ulaştıktan sonra `W×2 D×4 W D×2` ile temizlenen koridordan çık.
 
 ## Doğrulama
 

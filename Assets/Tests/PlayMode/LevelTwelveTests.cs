@@ -80,6 +80,9 @@ namespace TemporalEcho.Tests
             yield return StartCloneTurn();
             AssertCell(player, -2, -2);
 
+            // Clones replay from the player's first move, so step towards the corridor first.
+            yield return Move(Key.W);
+            yield return Move(Key.A);
             var firstClone = GameObject.Find("Clone_1");
             float deadline = Time.realtimeSinceStartup + 4f;
             while (Time.realtimeSinceStartup < deadline && (signalGate.enabled || !At(firstClone, -3, -3)))
@@ -87,7 +90,7 @@ namespace TemporalEcho.Tests
             AssertCell(firstClone, -3, -3);
             Assert.That(signalGate.enabled, Is.False, "The first clone keeps the signal gate open.");
 
-            yield return EnterBoxCorridor();
+            yield return FinishCorridorEntry();
             yield return Move(Key.D, 2);
             yield return Move(Key.S);
             yield return Move(Key.D);
@@ -104,6 +107,8 @@ namespace TemporalEcho.Tests
             yield return StartCloneTurn();
             AssertCell(player, -2, -2);
 
+            yield return Move(Key.W);
+            yield return Move(Key.A);
             firstClone = GameObject.Find("Clone_1");
             var secondClone = GameObject.Find("Clone_2");
             deadline = Time.realtimeSinceStartup + 6f;
@@ -117,7 +122,7 @@ namespace TemporalEcho.Tests
             Assert.That(signalGate.enabled, Is.False);
             Assert.That(exitGate.enabled, Is.False, "The second clone keeps the exit gate open.");
 
-            yield return EnterBoxCorridor();
+            yield return FinishCorridorEntry();
             yield return Move(Key.D, 4);
             yield return Move(Key.W);
             AssertCell(player, 1, 2);
@@ -128,10 +133,9 @@ namespace TemporalEcho.Tests
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("MainMenu"));
         }
 
-        private IEnumerator EnterBoxCorridor()
+        private IEnumerator FinishCorridorEntry()
         {
-            yield return Move(Key.W);
-            yield return Move(Key.A);
+            AssertCell(player, -3, -1);
             yield return Move(Key.W, 2);
             AssertCell(player, -3, 1);
         }

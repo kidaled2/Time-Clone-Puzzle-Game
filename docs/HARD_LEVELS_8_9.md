@@ -1,6 +1,6 @@
 # Zor bölümler: 8 — Görev Devri, 9 — Çift Zamanlı Köprü
 
-Güncel devam akışı 7 → 8 → 9 → 10 → menüdür; Bölüm 10 eklendikten sonra 9'un normal çıkışı yeni bölüme bağlandı ve menü on düğmeye genişletildi. Bölüm seçiminden açılan sahneler tamamlanınca yine menüye döner. [Bölüm 10 — Ortak Yük](LEVEL_10.md).
+Güncel devam akışı 7 → 8 → 9 → 10 → 11 → 12 → menüdür; menüde on iki bölüm düğmesi vardır. Bölüm seçiminden açılan sahneler tamamlanınca yine menüye döner. [Bölüm 10 — Ortak Yük](LEVEL_10.md).
 
 Bu bölümler mevcut kayıt, klon, plaka, kapı, rampa ve itilebilir kutu kurallarını kullanır. İkisinde de iki klon hakkı (üç tur) vardır. Zorluk yeni bir kontrol öğrenmekten değil, bir kayıttaki görevin ne zaman tamamlandığını ve sonraki aktörün neyi devralacağını planlamaktan gelir. Geniş bekleme aralıkları hassas refleks gerektirmeden zamanlamayı öğretecek şekilde seçildi. Gerçek oyuncularla zorluk algısı henüz ölçülmedi.
 
@@ -46,8 +46,8 @@ Alternatif geçerli kayıtlar mümkündür; test rotası tek zorunlu çözüm ol
 
 ## Giriş ve kabul
 
-- Build sıraları 8 ve 9. Normal akış 7 → 8 → 9 → menü.
-- Menüde dokuz bölüm, üç sütun ve üç satır; her iki yeni düğme gerçek menü akışından açılabilir.
+- Build sıraları 8 ve 9. Normal akış 7 → 8 → 9 → 10.
+- Her iki bölüm de gerçek menü akışından açılabilir; güncel menüde on iki bölüm düğmesi vardır.
 - `HardLevelTests`: iki bölümde de gerçek sahneyi temiz başlangıçtan klavye ve Input System dokunmatik kaydırmaları + CLONE düğmesiyle tamamlar.
 - 8'de kontrol 1'in bırakılması ve kontrol 3'ün açılması, ikinci klonun kontrol 2'de kalması, üst yol ve bölüm 9'a geçiş doğrulanır.
 - 9'da kutunun her iki konumu, iki üst geçişin yüksekliği, ikinci klon gelmeden dönüş kapısının engellemesi ve sonrasında menüye dönüş doğrulanır.

@@ -104,6 +104,11 @@ namespace TemporalEcho.Tests
             yield return null;
         }
 
+        protected IEnumerator Swipe(Vector2 start, Vector2 end)
+        {
+            yield return Touch(start, end);
+        }
+
         private IEnumerator Touch(Vector2 start, Vector2 end)
         {
             int id = ++touchId;

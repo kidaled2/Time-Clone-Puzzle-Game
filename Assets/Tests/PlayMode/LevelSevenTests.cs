@@ -95,6 +95,7 @@ namespace TemporalEcho.Tests
             BindScene();
             yield return PrepareClones();
             yield return Move(Key.A, 3);
+            yield return ExpectClonesOnPlates();
             yield return Move(Key.W, 4);
             Assert.That(player.transform.position.y, Is.GreaterThan(1.4f));
             yield return Move(Key.D, 5);
@@ -138,13 +139,26 @@ namespace TemporalEcho.Tests
             AssertCell(player, 3, -3);
             Assert.That(PlateActive("PressurePlate7_2"), Is.True);
             yield return CloneTurn();
-            yield return new WaitForSeconds(1.6f);
+            yield return new WaitForSeconds(0.6f);
+
+            // Clones wait at the start until the final-turn player's first move.
+            AssertCell(GameObject.Find("Clone_1"), 0, -3);
+            AssertCell(GameObject.Find("Clone_2"), 0, -3);
+            AssertCell(GameObject.Find("Box"), 2, 0);
+        }
+
+        private IEnumerator ExpectClonesOnPlates()
+        {
+            float deadline = Time.realtimeSinceStartup + 4f;
+            while (Time.realtimeSinceStartup < deadline &&
+                   !(PlateActive("PressurePlate7_1") && PlateActive("PressurePlate7_2")
+                     && Near(GameObject.Find("Clone_1"), -2, -1) && Near(GameObject.Find("Clone_2"), 3, -3)))
+                yield return null;
 
             AssertCell(GameObject.Find("Clone_1"), -2, -1);
             AssertCell(GameObject.Find("Clone_2"), 3, -3);
             Assert.That(PlateActive("PressurePlate7_1"), Is.True);
             Assert.That(PlateActive("PressurePlate7_2"), Is.True);
-            AssertCell(GameObject.Find("Box"), 2, 0);
         }
 
         private IEnumerator BuildBridgeAndExit()
@@ -153,6 +167,7 @@ namespace TemporalEcho.Tests
             yield return Move(Key.D, 2);
             yield return Move(Key.W);
             AssertCell(GameObject.Find("Box"), 2, 1);
+            yield return ExpectClonesOnPlates();
             yield return Move(Key.S);
             yield return Move(Key.A, 2);
             yield return Move(Key.S, 2);
@@ -230,6 +245,12 @@ namespace TemporalEcho.Tests
         {
             var plate = GameObject.Find(name).GetComponent("PressurePlate");
             return (bool)plate.GetType().GetProperty("IsActivated").GetValue(plate);
+        }
+
+        private static bool Near(GameObject actor, int x, int z)
+        {
+            return actor != null && Vector2.Distance(new Vector2(actor.transform.position.x,
+                actor.transform.position.z), new Vector2(x, z)) < 0.12f;
         }
 
         private static void AssertCell(GameObject actor, int x, int z)

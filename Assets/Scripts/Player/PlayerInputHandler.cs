@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -22,6 +25,7 @@ namespace TimeClone.Player
 
         private Vector2 touchStartPosition;
         private bool isTrackingSwipe;
+        private readonly List<RaycastResult> uiRaycastResults = new List<RaycastResult>();
 
         public event Action<Vector2> OnMoveInput;
 
@@ -175,7 +179,7 @@ namespace TimeClone.Player
             if (touch.press.wasPressedThisFrame)
             {
                 touchStartPosition = touch.position.ReadValue();
-                isTrackingSwipe = true;
+                isTrackingSwipe = !IsOverInteractiveUI(touchStartPosition);
             }
 
             if (touch.press.wasReleasedThisFrame)
@@ -210,7 +214,7 @@ namespace TimeClone.Player
             {
                 case UnityEngine.TouchPhase.Began:
                     touchStartPosition = touch.position;
-                    isTrackingSwipe = true;
+                    isTrackingSwipe = !IsOverInteractiveUI(touchStartPosition);
                     break;
                 case UnityEngine.TouchPhase.Ended:
                 case UnityEngine.TouchPhase.Canceled:
@@ -255,6 +259,31 @@ namespace TimeClone.Player
                 : new Vector2(0f, Mathf.Sign(swipeDelta.y));
 
             return true;
+        }
+
+        /// <summary>
+        /// A touch that starts on a button belongs to the UI, so dragging off it never moves the player.
+        /// </summary>
+        private bool IsOverInteractiveUI(Vector2 screenPosition)
+        {
+            EventSystem eventSystem = EventSystem.current;
+            if (eventSystem == null)
+            {
+                return false;
+            }
+
+            uiRaycastResults.Clear();
+            eventSystem.RaycastAll(new PointerEventData(eventSystem) { position = screenPosition }, uiRaycastResults);
+            for (int i = 0; i < uiRaycastResults.Count; i++)
+            {
+                GameObject hit = uiRaycastResults[i].gameObject;
+                if (hit != null && hit.GetComponentInParent<Selectable>() != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void EmitMoveInput(Vector2 direction)
