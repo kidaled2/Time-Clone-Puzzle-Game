@@ -32,7 +32,6 @@ public class CloneController : MonoBehaviour, IActorTag
     private bool isReplaying;
     private float moveSpeed = 8f;
     private Material bodyRuntimeMaterial;
-    private Material[] additionalRuntimeMaterials;
     private Vector3 spawnRestScale = Vector3.one;
     private Coroutine spawnRoutine;
     private Coroutine flashRoutine;
@@ -81,23 +80,24 @@ public class CloneController : MonoBehaviour, IActorTag
             movementTrail.SetColor(bodyMat.color);
         }
 
+        // bodyMat is owned by LevelResetManager (one per clone slot), so renderers share it
+        // instead of creating per-renderer copies on every spawn.
         if (bodyMat != null)
         {
+            bodyRuntimeMaterial = bodyMat;
+
             if (visualRenderer != null)
             {
-                visualRenderer.material = bodyMat;
-                bodyRuntimeMaterial = visualRenderer.material;
+                visualRenderer.sharedMaterial = bodyMat;
             }
 
             if (additionalBodyRenderers != null)
             {
-                additionalRuntimeMaterials = new Material[additionalBodyRenderers.Length];
                 for (int i = 0; i < additionalBodyRenderers.Length; i++)
                 {
                     if (additionalBodyRenderers[i] != null)
                     {
-                        additionalBodyRenderers[i].material = bodyMat;
-                        additionalRuntimeMaterials[i] = additionalBodyRenderers[i].material;
+                        additionalBodyRenderers[i].sharedMaterial = bodyMat;
                     }
                 }
             }
@@ -105,10 +105,10 @@ public class CloneController : MonoBehaviour, IActorTag
 
         if (rimRenderer != null && rimMat != null)
         {
-            rimRenderer.material = rimMat;
-            stepFlashColor = rimRenderer.material.HasProperty("_EmissionColor")
-                ? rimRenderer.material.GetColor("_EmissionColor")
-                : rimRenderer.material.color;
+            rimRenderer.sharedMaterial = rimMat;
+            stepFlashColor = rimMat.HasProperty("_EmissionColor")
+                ? rimMat.GetColor("_EmissionColor")
+                : rimMat.color;
         }
     }
 
@@ -423,16 +423,6 @@ public class CloneController : MonoBehaviour, IActorTag
     private void SetEmission(Color color)
     {
         SetMaterialEmission(bodyRuntimeMaterial, color);
-
-        if (additionalRuntimeMaterials == null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < additionalRuntimeMaterials.Length; i++)
-        {
-            SetMaterialEmission(additionalRuntimeMaterials[i], color);
-        }
     }
 
     private static void SetMaterialEmission(Material material, Color color)

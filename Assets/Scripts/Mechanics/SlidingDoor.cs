@@ -3,10 +3,6 @@ using UnityEngine;
 
 public class SlidingDoor : MonoBehaviour
 {
-    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-    private static readonly int ColorId = Shader.PropertyToID("_Color");
-    private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
-
     [Header("Visual Variant")]
     [SerializeField] private MechanicColorVariant colorVariant = MechanicColorVariant.Cyan;
     [SerializeField] private MeshRenderer[] panelRenderers;
@@ -35,7 +31,6 @@ public class SlidingDoor : MonoBehaviour
     private bool isOpen;
     private Coroutine slideCoroutine;
     private BoxCollider doorCollider;
-    private MaterialPropertyBlock propertyBlock;
 
     private void Awake()
     {
@@ -243,8 +238,6 @@ public class SlidingDoor : MonoBehaviour
 
     private void ApplyVisuals()
     {
-        propertyBlock ??= new MaterialPropertyBlock();
-
         ApplyColor(panelRenderers, MechanicColorPalette.GetDoorPanelColor(colorVariant), false);
         ApplyColor(accentRenderers, MechanicColorPalette.GetAccent(colorVariant), true);
         ApplyColor(frameRenderers, MechanicColorPalette.GetFrameColor(), false);
@@ -267,11 +260,7 @@ public class SlidingDoor : MonoBehaviour
                 continue;
             }
 
-            renderer.GetPropertyBlock(propertyBlock);
-            propertyBlock.SetColor(BaseColorId, color);
-            propertyBlock.SetColor(ColorId, color);
-            propertyBlock.SetColor(EmissionColorId, emissionColor);
-            renderer.SetPropertyBlock(propertyBlock);
+            renderer.sharedMaterial = MechanicMaterialCache.Get(renderer.sharedMaterial, color, emissionColor);
         }
     }
 
