@@ -81,7 +81,13 @@ public class LevelExit : MonoBehaviour
     {
         Debug.Log("[LevelExit] Level complete!");
 
-        RecordBestTime();
+        bool isNewBest = RecordBestTime(out float elapsedSeconds);
+        LevelCompleteBanner banner = FindFirstObjectByType<LevelCompleteBanner>(FindObjectsInactive.Include);
+        if (banner != null)
+        {
+            banner.Show(elapsedSeconds, isNewBest, transform.position);
+        }
+
         LevelResetManager resetManager = FindFirstObjectByType<LevelResetManager>();
         if (resetManager != null)
         {
@@ -165,26 +171,32 @@ public class LevelExit : MonoBehaviour
         audioSource.PlayOneShot(achievementClip, achievementVolume);
     }
 
-    private void RecordBestTime()
+    /// <summary>
+    /// Submits this turn's time as the level's best. Returns true when it beat an earlier best;
+    /// <paramref name="elapsedSeconds"/> is negative when no timer is available.
+    /// </summary>
+    private bool RecordBestTime(out float elapsedSeconds)
     {
-        Scene activeScene = SceneManager.GetActiveScene();
-        if (activeScene.buildIndex < 0)
-        {
-            return;
-        }
-
+        elapsedSeconds = -1f;
         TurnTimer[] timers = FindObjectsByType<TurnTimer>(FindObjectsSortMode.None);
         if (timers == null || timers.Length == 0 || timers[0] == null)
         {
-            return;
+            return false;
         }
 
         TurnTimer timer = timers[0];
-        float elapsedSeconds = Mathf.Clamp(
+        elapsedSeconds = Mathf.Clamp(
             timer.TurnDuration - timer.TimeRemaining,
             0f,
             timer.TurnDuration);
 
-        LevelBestTimeSession.TrySubmitBestTime(activeScene.buildIndex, elapsedSeconds);
+        Scene activeScene = SceneManager.GetActiveScene();
+        if (activeScene.buildIndex < 0)
+        {
+            return false;
+        }
+
+        bool hadBest = LevelBestTimeSession.TryGetBestTime(activeScene.buildIndex, out _);
+        return LevelBestTimeSession.TrySubmitBestTime(activeScene.buildIndex, elapsedSeconds) && hadBest;
     }
 }

@@ -9,6 +9,9 @@ using DG.Tweening;
 public class TurnTimerUI : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI timerText;
+    [Tooltip("Optional neon frame; it follows the warning and critical colours.")]
+    [SerializeField] private UnityEngine.UI.Graphic frameGraphic;
+    [SerializeField] private Color frameColorNormal = new Color(0.25f, 0.9f, 1f, 1f);
     [SerializeField] private Color colorNormal = Color.white;
     [SerializeField] private Color colorWarning = new Color(1f, 0.85f, 0.2f);
     [SerializeField] private Color colorCritical = new Color(1f, 0.3f, 0.3f);
@@ -21,6 +24,7 @@ public class TurnTimerUI : MonoBehaviour
     private float criticalBlend;
     private int lastCriticalPulseSecond = int.MinValue;
     private Coroutine punchRoutine;
+    private int displayedSeconds = int.MinValue;
 
 #if DOTWEEN
     private Tween punchTween;
@@ -42,7 +46,11 @@ public class TurnTimerUI : MonoBehaviour
         }
 
         int seconds = Mathf.CeilToInt(secondsRemaining);
-        timerText.text = $"Time Left: {seconds} seconds";
+        if (seconds != displayedSeconds)
+        {
+            displayedSeconds = seconds;
+            timerText.SetText("{0}", seconds);
+        }
 
         if (secondsRemaining <= criticalThreshold)
         {
@@ -51,6 +59,7 @@ public class TurnTimerUI : MonoBehaviour
                 1f,
                 Time.deltaTime / Mathf.Max(0.001f, criticalColorLerpDuration));
             timerText.color = Color.Lerp(colorNormal, colorCritical, criticalBlend);
+            SetFrameColor(Color.Lerp(frameColorNormal, colorCritical, criticalBlend));
             PulseCriticalSecond(seconds);
         }
         else if (secondsRemaining <= warningThreshold)
@@ -58,12 +67,22 @@ public class TurnTimerUI : MonoBehaviour
             criticalBlend = 0f;
             lastCriticalPulseSecond = int.MinValue;
             timerText.color = colorWarning;
+            SetFrameColor(colorWarning);
         }
         else
         {
             criticalBlend = 0f;
             lastCriticalPulseSecond = int.MinValue;
             timerText.color = colorNormal;
+            SetFrameColor(frameColorNormal);
+        }
+    }
+
+    private void SetFrameColor(Color color)
+    {
+        if (frameGraphic != null)
+        {
+            frameGraphic.color = color;
         }
     }
 

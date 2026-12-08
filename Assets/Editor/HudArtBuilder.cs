@@ -1,0 +1,754 @@
+using System.IO;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// In-level HUD in the main menu's neon panel style: generated chamfered frame, panel fill and clone pip
+/// sprites, a safe-area container, restyled timer, clone counter and buttons, and the level-complete card.
+/// Object names the tests rely on (CloneButton, PauseButton, ResumeButton) are kept. Safe to re-run.
+/// </summary>
+public static class HudArtBuilder
+{
+    private const string TextureFolder = "Assets/Textures/UI";
+    private const string FramePath = TextureFolder + "/HUD_Frame.png";
+    private const string FillPath = TextureFolder + "/HUD_Fill.png";
+    private const string PipPath = TextureFolder + "/HUD_Pip.png";
+    private const string CloneIconPath = "Assets/Prefabs/UI/CloneIcon.prefab";
+    private const string ButtonArtFolder = "Assets/Images/UI_Elements_Updated";
+    private const string MainMenuPath = "Assets/Scenes/MainMenu.unity";
+
+    // Panel sprite geometry (pixels in a 128 px texture): glow padding, chamfer, 9-slice border.
+    private const int PanelSize = 128;
+    private const float Padding = 14f;
+    private const float Chamfer = 18f;
+    private const int SliceBorder = 40;
+
+    // Top-bar panel height and the inner margin kept clear between content and the neon frame.
+    private const float TopBarHeight = 108f;
+    private const float ContentMargin = 20f;
+
+    private static readonly Color Navy = new Color(0.02f, 0.03f, 0.08f, 0.84f);
+    private static readonly Color Cyan = new Color(0.25f, 0.9f, 1f, 1f);
+    private static readonly Color Magenta = new Color(1f, 0.32f, 0.9f, 1f);
+    // Popups are fully opaque: with linear-space blending even 5% see-through lets white text show clearly.
+    private static readonly Color OpaqueNavy = new Color(0.02f, 0.03f, 0.08f, 1f);
+    private static readonly Color Violet = new Color(0.66f, 0.42f, 1f, 1f);
+    private static readonly Color ExitGreen = new Color(0.35f, 1f, 0.55f, 1f);
+    private static readonly Color LabelCyan = new Color(0.62f, 0.88f, 1f, 0.85f);
+    private static readonly Color TextWhite = new Color(0.9f, 0.97f, 1f, 1f);
+
+    private static readonly string[] LevelScenes =
+    {
+        "Level_1", "Level_2", "Level_3", "Level_4", "Level_5", "Level_6",
+        "Level_7", "Level_8", "Level_9", "Level_10", "Level_11", "Level_12", "_LevelTemplate",
+    };
+
+    [MenuItem("Temporal Echo/Art/Build HUD (All Levels)")]
+    public static void BuildAll()
+    {
+        BuildSprites();
+        Sprite frame = AssetDatabase.LoadAssetAtPath<Sprite>(FramePath);
+        Sprite fill = AssetDatabase.LoadAssetAtPath<Sprite>(FillPath);
+        Sprite pip = AssetDatabase.LoadAssetAtPath<Sprite>(PipPath);
+        StyleCloneIcon(pip);
+
+        foreach (string name in LevelScenes)
+        {
+            string path = "Assets/Scenes/" + name + ".unity";
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            var scene = EditorSceneManager.OpenScene(path);
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name == "GameCanvas")
+                {
+                    StyleCanvas(root.transform, frame, fill);
+                }
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        var menu = EditorSceneManager.OpenScene(MainMenuPath);
+        foreach (GameObject root in menu.GetRootGameObjects())
+        {
+            if (root.name == "GameCanvas")
+            {
+                StyleAudioPanel(root.transform.Find("AudioSettingsPanel"), frame, fill, pip, null);
+                RemoveButtonOutlines(root.transform);
+            }
+        }
+
+        EditorSceneManager.MarkSceneDirty(menu);
+        EditorSceneManager.SaveScene(menu);
+        AssetDatabase.SaveAssets();
+    }
+
+    // ---------------------------------------------------------------- scene
+
+    private static void StyleCanvas(Transform canvas, Sprite frame, Sprite fill)
+    {
+        RectTransform safeArea = EnsureSafeArea(canvas);
+        foreach (string name in new[] { "ChordScore", "TimerPanel", "CloneCounterPanel", "ResetButton", "PauseButton", "CloneButton" })
+        {
+            Transform child = canvas.Find(name);
+            if (child != null)
+            {
+                child.SetParent(safeArea, false);
+            }
+        }
+
+        Sprite pip = AssetDatabase.LoadAssetAtPath<Sprite>(PipPath);
+        StyleTimer(safeArea.Find("TimerPanel"), frame, fill);
+        StyleCloneCounter(safeArea.Find("CloneCounterPanel"), frame, fill);
+        // Clear gaps between the clone counter, reset and pause so their glows never touch.
+        StyleIconButton(safeArea.Find("ResetButton"), frame, fill, -334f);
+        StyleIconButton(safeArea.Find("PauseButton"), frame, fill, -438f);
+        StyleCloneButton(safeArea.Find("CloneButton"));
+        BuildCompleteBanner(canvas, frame, fill);
+        StylePauseMenu(canvas.Find("PauseMenuPanel"), frame, fill);
+        // Opens as a popup just below the pause card instead of covering the quit button.
+        StyleAudioPanel(canvas.Find("PauseMenuPanel/PauseMenuCard/AudioSettingsPanel"), frame, fill, pip, new Vector2(0f, -340f));
+        RemoveButtonOutlines(canvas);
+
+        // The pause overlay must stay on top of everything.
+        Transform pause = canvas.Find("PauseMenuPanel");
+        if (pause != null)
+        {
+            pause.SetAsLastSibling();
+        }
+    }
+
+    private static RectTransform EnsureSafeArea(Transform canvas)
+    {
+        Transform existing = canvas.Find("SafeArea");
+        RectTransform rect = existing != null
+            ? (RectTransform)existing
+            : new GameObject("SafeArea", typeof(RectTransform)).GetComponent<RectTransform>();
+        rect.SetParent(canvas, false);
+        rect.SetAsFirstSibling();
+        Stretch(rect);
+        if (rect.GetComponent<SafeAreaFitter>() == null)
+        {
+            rect.gameObject.AddComponent<SafeAreaFitter>();
+        }
+
+        return rect;
+    }
+
+    private static void StyleTimer(Transform panel, Sprite frame, Sprite fill)
+    {
+        if (panel == null)
+        {
+            return;
+        }
+
+        var rect = (RectTransform)panel;
+        Place(rect, new Vector2(0f, 1f), new Vector2(32f, -32f), new Vector2(250f, TopBarHeight));
+        Image frameImage = StylePanel(panel, frame, fill, Cyan, 1.2f);
+
+        Transform timerTextTransform = panel.Find("TimerText");
+        if (timerTextTransform != null)
+        {
+            var text = timerTextTransform.GetComponent<TextMeshProUGUI>();
+            var textRect = (RectTransform)timerTextTransform;
+            Stretch(textRect);
+            textRect.offsetMin = new Vector2(20f, 0f);
+            textRect.offsetMax = new Vector2(-24f, 0f);
+            text.text = "90";
+            text.enableAutoSizing = false;
+            text.fontSize = 48f;
+            text.fontStyle = FontStyles.Bold;
+            text.alignment = TextAlignmentOptions.MidlineRight;
+            text.characterSpacing = 2f;
+        }
+
+        TextMeshProUGUI label = EnsureText(panel, "TimerLabel", "TIME", 22f, LabelCyan);
+        var labelRect = (RectTransform)label.transform;
+        Stretch(labelRect);
+        labelRect.offsetMin = new Vector2(24f, 0f);
+        labelRect.offsetMax = new Vector2(-20f, 0f);
+        label.alignment = TextAlignmentOptions.MidlineLeft;
+        label.characterSpacing = 10f;
+
+        Transform best = panel.Find("BestTimeText");
+        if (best != null)
+        {
+            var bestText = best.GetComponent<TextMeshProUGUI>();
+            var bestRect = (RectTransform)best;
+            bestRect.offsetMin = new Vector2(8f, bestRect.offsetMin.y);
+            bestRect.offsetMax = new Vector2(80f, bestRect.offsetMax.y);
+            bestText.fontSize = 20f;
+            bestText.color = LabelCyan;
+            bestText.alignment = TextAlignmentOptions.MidlineLeft;
+        }
+
+        var timerUi = panel.GetComponent<TurnTimerUI>();
+        if (timerUi != null)
+        {
+            var serialized = new SerializedObject(timerUi);
+            serialized.FindProperty("frameGraphic").objectReferenceValue = frameImage;
+            serialized.FindProperty("frameColorNormal").colorValue = Cyan;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+
+    private static void StyleCloneCounter(Transform panel, Sprite frame, Sprite fill)
+    {
+        if (panel == null)
+        {
+            return;
+        }
+
+        Place((RectTransform)panel, new Vector2(1f, 1f), new Vector2(-32f, -32f), new Vector2(270f, TopBarHeight));
+        StylePanel(panel, frame, fill, Magenta, 1.2f);
+
+        Transform label = panel.Find("CloneLabel");
+        if (label != null)
+        {
+            var text = label.GetComponent<TextMeshProUGUI>();
+            var labelRect = (RectTransform)label;
+            // One row like the timer: label on the left, icons on the right, both vertically centred.
+            Stretch(labelRect);
+            labelRect.offsetMin = new Vector2(ContentMargin + 6f, 0f);
+            labelRect.offsetMax = new Vector2(-ContentMargin, 0f);
+            text.fontSize = 22f;
+            text.fontStyle = FontStyles.Bold;
+            text.characterSpacing = 6f;
+            text.color = new Color(1f, 0.78f, 0.97f, 0.9f);
+            text.alignment = TextAlignmentOptions.MidlineLeft;
+        }
+
+        Transform row = panel.Find("IconRow");
+        if (row != null)
+        {
+            var rowRect = (RectTransform)row;
+            rowRect.anchorMin = new Vector2(1f, 0f);
+            rowRect.anchorMax = new Vector2(1f, 1f);
+            rowRect.pivot = new Vector2(1f, 0.5f);
+            // The diamonds glow past their box, so they sit a little further from the frame than the label.
+            rowRect.anchoredPosition = new Vector2(-ContentMargin - 8f, 0f);
+            rowRect.sizeDelta = new Vector2(90f, 0f);
+            var layout = row.GetComponent<HorizontalLayoutGroup>();
+            if (layout != null)
+            {
+                layout.spacing = 10f;
+                layout.childAlignment = TextAnchor.MiddleRight;
+            }
+        }
+    }
+
+    private static void StyleIconButton(Transform button, Sprite frame, Sprite fill, float x)
+    {
+        if (button == null)
+        {
+            return;
+        }
+
+        // 72 reference px keeps the touch target above ~9 mm on phones.
+        Place((RectTransform)button, new Vector2(1f, 1f), new Vector2(x, -32f - (TopBarHeight - 72f) * 0.5f), new Vector2(72f, 72f));
+        foreach (Outline outline in button.GetComponents<Outline>())
+        {
+            Object.DestroyImmediate(outline);
+        }
+
+        StylePanel(button, frame, fill, Cyan, 1.7f);
+        foreach (Transform child in button)
+        {
+            if (child.name.EndsWith("Icon"))
+            {
+                ((RectTransform)child).sizeDelta = new Vector2(36f, 36f);
+                child.GetComponent<Image>().color = TextWhite;
+            }
+        }
+    }
+
+    private static void StyleCloneButton(Transform button)
+    {
+        if (button == null)
+        {
+            return;
+        }
+
+        Place((RectTransform)button, new Vector2(1f, 0f), new Vector2(-32f, 32f), new Vector2(260f, 104f));
+        Transform label = button.Find("CloneButton_Label");
+        if (label != null)
+        {
+            var text = label.GetComponent<TextMeshProUGUI>();
+            text.fontSize = 32f;
+            text.fontStyle = FontStyles.Bold;
+            text.characterSpacing = 8f;
+            text.color = TextWhite;
+        }
+    }
+
+    private static void StylePauseMenu(Transform panel, Sprite frame, Sprite fill)
+    {
+        if (panel == null)
+        {
+            return;
+        }
+
+        panel.GetComponent<Image>().color = new Color(0.01f, 0.015f, 0.05f, 0.72f);
+        Transform card = panel.Find("PauseMenuCard");
+        if (card == null)
+        {
+            return;
+        }
+
+        // Taller than before so the buttons clear the neon frame.
+        ((RectTransform)card).sizeDelta = new Vector2(600f, 480f);
+        StylePanel(card, frame, fill, Cyan, 0.8f);
+        card.GetComponent<Image>().color = OpaqueNavy;
+        Transform title = card.Find("PauseTitle");
+        if (title != null)
+        {
+            var text = title.GetComponent<TextMeshProUGUI>();
+            text.fontStyle = FontStyles.Bold;
+            text.characterSpacing = 14f;
+            text.color = new Color(0.75f, 0.95f, 1f, 1f);
+        }
+    }
+
+    private static void BuildCompleteBanner(Transform canvas, Sprite frame, Sprite fill)
+    {
+        Transform existing = canvas.Find("LevelCompletePanel");
+        RectTransform root = existing != null
+            ? (RectTransform)existing
+            : new GameObject("LevelCompletePanel", typeof(RectTransform)).GetComponent<RectTransform>();
+        root.SetParent(canvas, false);
+        Stretch(root);
+
+        var group = root.GetComponent<CanvasGroup>();
+        if (group == null)
+        {
+            group = root.gameObject.AddComponent<CanvasGroup>();
+        }
+
+        group.alpha = 0f;
+        group.interactable = false;
+        group.blocksRaycasts = false;
+
+        Transform cardTransform = root.Find("Card");
+        RectTransform card = cardTransform != null
+            ? (RectTransform)cardTransform
+            : new GameObject("Card", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+        card.SetParent(root, false);
+        // LevelCompleteBanner moves the card to the screen half away from the exit when it is shown.
+        card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.24f);
+        card.pivot = new Vector2(0.5f, 0.5f);
+        card.anchoredPosition = Vector2.zero;
+        card.sizeDelta = new Vector2(700f, 190f);
+        card.GetComponent<Image>().raycastTarget = false;
+        StylePanel(card, frame, fill, ExitGreen, 0.8f);
+        card.GetComponent<Image>().color = new Color(Navy.r, Navy.g, Navy.b, 0.92f);
+
+        TextMeshProUGUI title = EnsureText(card, "Title", "LEVEL COMPLETE", 54f, new Color(0.78f, 1f, 0.86f, 1f));
+        var titleRect = (RectTransform)title.transform;
+        titleRect.anchorMin = new Vector2(0f, 1f);
+        titleRect.anchorMax = new Vector2(1f, 1f);
+        titleRect.pivot = new Vector2(0.5f, 1f);
+        titleRect.anchoredPosition = new Vector2(0f, -30f);
+        titleRect.sizeDelta = new Vector2(-40f, 72f);
+        title.fontStyle = FontStyles.Bold;
+        title.characterSpacing = 10f;
+        title.alignment = TextAlignmentOptions.Center;
+
+        TextMeshProUGUI time = EnsureText(card, "TimeText", "TIME  0.0s", 30f, TextWhite);
+        var timeRect = (RectTransform)time.transform;
+        timeRect.anchorMin = new Vector2(0f, 0f);
+        timeRect.anchorMax = new Vector2(1f, 0f);
+        timeRect.pivot = new Vector2(0.5f, 0f);
+        timeRect.anchoredPosition = new Vector2(0f, 30f);
+        timeRect.sizeDelta = new Vector2(-40f, 48f);
+        time.characterSpacing = 6f;
+        time.alignment = TextAlignmentOptions.Center;
+
+        TextMeshProUGUI best = EnsureText(card, "NewBestText", "NEW BEST", 22f, ExitGreen);
+        var bestRect = (RectTransform)best.transform;
+        bestRect.anchorMin = bestRect.anchorMax = new Vector2(1f, 0f);
+        bestRect.pivot = new Vector2(1f, 0f);
+        bestRect.anchoredPosition = new Vector2(-40f, 38f);
+        bestRect.sizeDelta = new Vector2(170f, 34f);
+        best.fontStyle = FontStyles.Bold;
+        best.characterSpacing = 6f;
+        best.alignment = TextAlignmentOptions.MidlineRight;
+
+        var banner = root.GetComponent<LevelCompleteBanner>();
+        if (banner == null)
+        {
+            banner = root.gameObject.AddComponent<LevelCompleteBanner>();
+        }
+
+        var serialized = new SerializedObject(banner);
+        serialized.FindProperty("canvasGroup").objectReferenceValue = group;
+        serialized.FindProperty("card").objectReferenceValue = card;
+        serialized.FindProperty("timeLabel").objectReferenceValue = time;
+        serialized.FindProperty("newBestBadge").objectReferenceValue = best.gameObject;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+
+        root.gameObject.SetActive(false);
+    }
+
+    private static void StyleAudioPanel(Transform panel, Sprite frame, Sprite fill, Sprite pip, Vector2? position)
+    {
+        if (panel == null)
+        {
+            return;
+        }
+
+        foreach (Outline outline in panel.GetComponents<Outline>())
+        {
+            Object.DestroyImmediate(outline);
+        }
+
+        if (position.HasValue)
+        {
+            // In-level popup: taller so the title clears the frame like the menu panel does.
+            var panelRect = (RectTransform)panel;
+            panelRect.anchoredPosition = position.Value;
+            panelRect.sizeDelta = new Vector2(500f, 176f);
+            Transform levelTitle = panel.Find("Title");
+            if (levelTitle != null)
+            {
+                ((RectTransform)levelTitle).anchoredPosition = new Vector2(0f, 88f - 26f - 17f);
+            }
+
+            Transform levelSlider = panel.Find("MusicVolumeSlider");
+            if (levelSlider != null)
+            {
+                ((RectTransform)levelSlider).anchoredPosition = new Vector2(-35f, -18f);
+            }
+
+            Transform levelValue = panel.Find("ValueLabel");
+            if (levelValue != null)
+            {
+                ((RectTransform)levelValue).anchoredPosition = new Vector2(174f, -18f);
+            }
+        }
+
+        StylePanel(panel, frame, fill, Violet, 1f);
+        panel.GetComponent<Image>().color = OpaqueNavy;
+
+        Transform title = panel.Find("Title");
+        if (title != null)
+        {
+            var text = title.GetComponent<TextMeshProUGUI>();
+            text.fontStyle = FontStyles.Bold;
+            text.characterSpacing = 10f;
+            text.color = new Color(0.86f, 0.8f, 1f, 1f);
+        }
+
+        Transform value = panel.Find("ValueLabel");
+        if (value != null)
+        {
+            var text = value.GetComponent<TextMeshProUGUI>();
+            text.fontStyle = FontStyles.Bold;
+            text.color = TextWhite;
+        }
+
+        Transform slider = panel.Find("MusicVolumeSlider");
+        if (slider == null)
+        {
+            return;
+        }
+
+        // Thin chamfered track and fill with a glowing diamond handle, matching the clone pips.
+        // The background is centred with a fixed height; the fill stretches over the slider height.
+        float sliderHeight = ((RectTransform)slider).rect.height;
+        StyleTrack(slider.Find("Background"), fill, new Color(0.08f, 0.1f, 0.2f, 1f), TrackHeight);
+        StyleTrack(slider.Find("Fill Area/Fill"), fill, Cyan, TrackHeight - sliderHeight);
+        Transform handle = slider.Find("Handle Slide Area/Handle");
+        if (handle != null)
+        {
+            var image = handle.GetComponent<Image>();
+            image.sprite = pip;
+            image.type = Image.Type.Simple;
+            image.preserveAspect = true;
+            image.color = new Color(0.85f, 1f, 1f, 1f);
+            ((RectTransform)handle).sizeDelta = new Vector2(48f, -4f);
+        }
+    }
+
+    private const float TrackHeight = 14f;
+
+    private static void StyleTrack(Transform track, Sprite fill, Color color, float heightDelta)
+    {
+        if (track == null)
+        {
+            return;
+        }
+
+        var image = track.GetComponent<Image>();
+        image.sprite = fill;
+        image.type = Image.Type.Sliced;
+        image.pixelsPerUnitMultiplier = 6f;
+        image.color = color;
+        var rect = (RectTransform)track;
+        rect.sizeDelta = new Vector2(rect.sizeDelta.x, heightDelta);
+    }
+
+    /// <summary>
+    /// The menu button art now has transparent corners; the old dark Outline would only draw offset ghosts.
+    /// </summary>
+    private static void RemoveButtonOutlines(Transform root)
+    {
+        foreach (Outline outline in root.GetComponentsInChildren<Outline>(true))
+        {
+            var image = outline.GetComponent<Image>();
+            if (image != null && image.sprite != null && AssetDatabase.GetAssetPath(image.sprite).StartsWith(ButtonArtFolder))
+            {
+                Object.DestroyImmediate(outline);
+            }
+        }
+    }
+
+    /// <summary>
+    /// One-off fix for the menu button art, which was exported fully opaque with dark corners. Flood-fills
+    /// the dark surround from the image border up to the bright neon outline and turns it into alpha, so
+    /// the outer glow stays soft. The inside of the frame stays opaque. Skips images already processed.
+    /// </summary>
+    [MenuItem("Temporal Echo/Art/Clear Button Backgrounds")]
+    public static void ClearButtonBackgrounds()
+    {
+        foreach (string path in Directory.GetFiles(ButtonArtFolder, "*_Button.png"))
+        {
+            string assetPath = path.Replace('\\', '/');
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            texture.LoadImage(File.ReadAllBytes(assetPath));
+            Color32[] pixels = texture.GetPixels32();
+            int width = texture.width;
+            int height = texture.height;
+            if (pixels[0].a < 255)
+            {
+                Object.DestroyImmediate(texture);
+                continue;
+            }
+
+            var outside = new bool[pixels.Length];
+            var stack = new System.Collections.Generic.Stack<int>();
+            for (int x = 0; x < width; x++)
+            {
+                stack.Push(x);
+                stack.Push((height - 1) * width + x);
+            }
+
+            for (int y = 0; y < height; y++)
+            {
+                stack.Push(y * width);
+                stack.Push(y * width + width - 1);
+            }
+
+            while (stack.Count > 0)
+            {
+                int i = stack.Pop();
+                if (outside[i] || Brightness(pixels[i]) >= 0.45f)
+                {
+                    continue;
+                }
+
+                outside[i] = true;
+                int px = i % width;
+                int py = i / width;
+                if (px > 0) stack.Push(i - 1);
+                if (px < width - 1) stack.Push(i + 1);
+                if (py > 0) stack.Push(i - width);
+                if (py < height - 1) stack.Push(i + width);
+            }
+
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                if (!outside[i])
+                {
+                    continue;
+                }
+
+                Color32 p = pixels[i];
+                float alpha = Mathf.Clamp01((Brightness(p) - 0.03f) / 0.4f);
+                float scale = alpha > 0.001f ? 1f / alpha : 0f;
+                pixels[i] = new Color32(
+                    (byte)Mathf.Min(255f, p.r * scale),
+                    (byte)Mathf.Min(255f, p.g * scale),
+                    (byte)Mathf.Min(255f, p.b * scale),
+                    (byte)Mathf.RoundToInt(alpha * 255f));
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            File.WriteAllBytes(assetPath, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+        }
+
+        AssetDatabase.Refresh();
+    }
+
+    private static float Brightness(Color32 c)
+    {
+        return Mathf.Max(c.r, Mathf.Max(c.g, c.b)) / 255f;
+    }
+
+    /// <summary>Navy sliced fill on the element itself plus a tinted neon frame child drawn behind its content.</summary>
+    private static Image StylePanel(Transform target, Sprite frame, Sprite fill, Color accent, float pixelsPerUnitMultiplier)
+    {
+        var image = target.GetComponent<Image>();
+        image.sprite = fill;
+        image.type = Image.Type.Sliced;
+        image.color = Navy;
+        image.pixelsPerUnitMultiplier = pixelsPerUnitMultiplier;
+
+        Transform existing = target.Find("Frame");
+        Image frameImage = existing != null
+            ? existing.GetComponent<Image>()
+            : new GameObject("Frame", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        frameImage.transform.SetParent(target, false);
+        frameImage.transform.SetAsFirstSibling();
+        Stretch((RectTransform)frameImage.transform);
+        frameImage.sprite = frame;
+        frameImage.type = Image.Type.Sliced;
+        frameImage.pixelsPerUnitMultiplier = pixelsPerUnitMultiplier;
+        frameImage.color = accent;
+        frameImage.raycastTarget = false;
+        return frameImage;
+    }
+
+    private static TextMeshProUGUI EnsureText(Transform parent, string name, string content, float size, Color color)
+    {
+        Transform existing = parent.Find(name);
+        TextMeshProUGUI text = existing != null
+            ? existing.GetComponent<TextMeshProUGUI>()
+            : new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+        text.transform.SetParent(parent, false);
+        text.text = content;
+        text.fontSize = size;
+        text.color = color;
+        text.raycastTarget = false;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        return text;
+    }
+
+    private static void Place(RectTransform rect, Vector2 corner, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = rect.anchorMax = corner;
+        rect.pivot = corner;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+
+        // Some scenes carried an old scale on these panels, which made them crowd their neighbours.
+        rect.localScale = Vector3.one;
+    }
+
+    private static void Stretch(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static void StyleCloneIcon(Sprite pip)
+    {
+        GameObject icon = PrefabUtility.LoadPrefabContents(CloneIconPath);
+        var image = icon.GetComponent<Image>();
+        image.sprite = pip;
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+        ((RectTransform)icon.transform).sizeDelta = new Vector2(36f, 36f);
+        PrefabUtility.SaveAsPrefabAsset(icon, CloneIconPath);
+        PrefabUtility.UnloadPrefabContents(icon);
+    }
+
+    // ---------------------------------------------------------------- sprites
+
+    private static void BuildSprites()
+    {
+        Directory.CreateDirectory(TextureFolder);
+        WriteTexture(FramePath, PanelSize, FramePixel);
+        WriteTexture(FillPath, PanelSize, FillPixel);
+        WriteTexture(PipPath, 64, PipPixel);
+        AssetDatabase.Refresh();
+
+        ConfigureSprite(FramePath, SliceBorder);
+        ConfigureSprite(FillPath, SliceBorder);
+        ConfigureSprite(PipPath, 0);
+    }
+
+    private delegate float PixelAlpha(float x, float y, int size);
+
+    private static void WriteTexture(string path, int size, PixelAlpha alpha)
+    {
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                byte a = (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha(x + 0.5f, y + 0.5f, size)) * 255f);
+                pixels[y * size + x] = new Color32(255, 255, 255, a);
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        File.WriteAllBytes(path, texture.EncodeToPNG());
+        Object.DestroyImmediate(texture);
+    }
+
+    private static void ConfigureSprite(string path, int border)
+    {
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        importer.textureType = TextureImporterType.Sprite;
+        importer.spriteImportMode = SpriteImportMode.Single;
+        importer.mipmapEnabled = false;
+        importer.alphaIsTransparency = true;
+        importer.wrapMode = TextureWrapMode.Clamp;
+        importer.filterMode = FilterMode.Bilinear;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.spriteBorder = new Vector4(border, border, border, border);
+        importer.SaveAndReimport();
+    }
+
+    /// <summary>Signed distance (px) to a rectangle with chamfered corners; negative inside.</summary>
+    private static float ChamferedBox(float x, float y, int size)
+    {
+        float half = size * 0.5f;
+        float px = Mathf.Abs(x - half);
+        float py = Mathf.Abs(y - half);
+        float b = half - Padding;
+        float qx = px - b;
+        float qy = py - b;
+        float box = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f);
+        float corner = (px + py - (2f * b - Chamfer)) * 0.70710678f;
+        return Mathf.Max(box, corner);
+    }
+
+    private static float FramePixel(float x, float y, int size)
+    {
+        float d = ChamferedBox(x, y, size);
+        float line = 1f - Mathf.Clamp01(Mathf.Abs(d + 1.6f) - 1.4f);
+        float innerLine = 0.35f * (1f - Mathf.Clamp01(Mathf.Abs(d + 7f) - 0.5f));
+        float glow = d > 0f ? 0.55f * Mathf.Exp(-d / 4f) : 0.16f * Mathf.Exp(d / 6f);
+        return Mathf.Max(line, Mathf.Max(innerLine, glow));
+    }
+
+    private static float FillPixel(float x, float y, int size)
+    {
+        return Mathf.Clamp01(0.5f - ChamferedBox(x, y, size));
+    }
+
+    private static float PipPixel(float x, float y, int size)
+    {
+        float half = size * 0.5f;
+        float d = (Mathf.Abs(x - half) + Mathf.Abs(y - half) - 20f) * 0.70710678f;
+        float core = Mathf.Clamp01(0.5f - d);
+        float glow = d > 0f ? 0.5f * Mathf.Exp(-d / 3f) : 0f;
+        return Mathf.Max(core, glow);
+    }
+}
