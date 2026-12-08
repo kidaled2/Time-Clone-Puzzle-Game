@@ -157,6 +157,13 @@ public class CloneController : MonoBehaviour, IActorTag
 
             Vector3 target = frame.worldPosition;
 
+            // A clone only takes the recorded step when it starts from the recorded previous cell.
+            // After a blocked step the clone waits in place instead of jumping across the obstacle.
+            if (!IsOneStepAway(target, isoDirection))
+            {
+                continue;
+            }
+
             PushableBox box = GetBoxAt(target);
             if (box != null)
             {
@@ -204,6 +211,13 @@ public class CloneController : MonoBehaviour, IActorTag
         }
 
         transform.position = target;
+    }
+
+    private bool IsOneStepAway(Vector3 target, Vector3 isoDirection)
+    {
+        Vector3 current = transform.position;
+        return Mathf.RoundToInt(current.x) + Mathf.RoundToInt(isoDirection.x) == Mathf.RoundToInt(target.x)
+            && Mathf.RoundToInt(current.z) + Mathf.RoundToInt(isoDirection.z) == Mathf.RoundToInt(target.z);
     }
 
     private Vector3 GetIsometricDirection(Vector2 input)

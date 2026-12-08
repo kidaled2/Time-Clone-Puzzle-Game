@@ -46,6 +46,7 @@ public class LevelResetManager : MonoBehaviour
     private readonly List<CloneController> activeClones = new List<CloneController>();
     private Vector3 playerStart;
     private bool isResetting;
+    private bool isLevelComplete;
     private bool hasWarnedMissingCloneCounterUI;
     private bool waitingForFirstMove;
     private bool hasPendingFirstMoveFrame;
@@ -133,11 +134,33 @@ public class LevelResetManager : MonoBehaviour
     private bool CanEndTurn()
     {
         return !isResetting
+            && !isLevelComplete
             && Time.timeScale > 0f
             && hasPendingFirstMoveFrame
             && levelConfig != null
             && recorder != null
             && currentTurn < levelConfig.maxTurns;
+    }
+
+    /// <summary>
+    /// Freezes the level once the player reaches the exit: the timer stops and no further
+    /// movement or clone command is accepted while the completion sequence plays.
+    /// </summary>
+    public void HandleLevelCompleted()
+    {
+        isLevelComplete = true;
+
+        if (turnTimer != null)
+        {
+            turnTimer.StopTimer();
+        }
+
+        if (inputHandler != null)
+        {
+            inputHandler.SetInputEnabled(false);
+        }
+
+        UpdateEndTurnInteractivity();
     }
 
     private IEnumerator ResetAndStartNextTurn()
@@ -218,7 +241,7 @@ public class LevelResetManager : MonoBehaviour
 
     private void OnTurnTimerExpired()
     {
-        if (isResetting)
+        if (isResetting || isLevelComplete)
         {
             return;
         }
@@ -287,7 +310,6 @@ public class LevelResetManager : MonoBehaviour
         }
 
         UpdateCloneUI();
-        StartActiveCloneReplays();
         Debug.Log($"[LevelResetManager] Turn {currentTurn} started.");
     }
 
@@ -306,6 +328,10 @@ public class LevelResetManager : MonoBehaviour
         {
             recorder.StartRecording();
         }
+
+        // Clones share the player's recording clock: replay starts with the first accepted move,
+        // so time spent thinking before that move never shifts one clone against another.
+        StartActiveCloneReplays();
 
         if (turnTimer != null && !turnTimer.IsRunning)
         {

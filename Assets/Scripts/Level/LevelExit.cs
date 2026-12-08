@@ -80,6 +80,12 @@ public class LevelExit : MonoBehaviour
         Debug.Log("[LevelExit] Level complete!");
 
         RecordBestTime();
+        LevelResetManager resetManager = FindFirstObjectByType<LevelResetManager>();
+        if (resetManager != null)
+        {
+            resetManager.HandleLevelCompleted();
+        }
+
         PlayAchievementSound();
 
         if (VFXManager.Instance != null)

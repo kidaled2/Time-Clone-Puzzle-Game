@@ -69,12 +69,16 @@ namespace TemporalEcho.Tests
             yield return PressKey(Key.R);
             yield return PressKey(Key.R);
             Assert.That(cloneButton.interactable, Is.False);
-            yield return WaitForCell("Clone_1", new Vector2(0f, -2f));
+            yield return WaitForCell("Clone_1", new Vector2(0f, -3f));
+            yield return new WaitForSecondsRealtime(0.6f);
+            Assert.That(Cell(GameObject.Find("Clone_1")), Is.EqualTo(new Vector2(0f, -3f)),
+                "Clones wait for the player's first move before replaying.");
             Assert.That(GameObject.Find("Clone_2"), Is.Null);
             Assert.That(Cell(player), Is.EqualTo(new Vector2(0f, -3f)));
 
             yield return PressKey(Key.W);
             yield return WaitForCell("Player", new Vector2(0f, -2f));
+            yield return WaitForCell("Clone_1", new Vector2(0f, -2f));
             yield return PressKey(Key.R);
             yield return new WaitForSecondsRealtime(0.6f);
             Assert.That(cloneButton.interactable, Is.False);
@@ -103,9 +107,15 @@ namespace TemporalEcho.Tests
             yield return WaitForCell("Player", new Vector2(0f, -2f));
 
             yield return Touch(3, buttonCenter, buttonCenter);
-            yield return WaitForCell("Clone_1", new Vector2(0f, -2f));
+            yield return WaitForCell("Clone_1", new Vector2(0f, -3f));
+            yield return new WaitForSecondsRealtime(0.6f);
+            Assert.That(Cell(GameObject.Find("Clone_1")), Is.EqualTo(new Vector2(0f, -3f)));
             Assert.That(cloneButton.interactable, Is.False);
             Assert.That(Cell(player), Is.EqualTo(new Vector2(0f, -3f)));
+
+            yield return Touch(4, swipeStart, swipeStart + Vector2.up * 80f);
+            yield return WaitForCell("Player", new Vector2(0f, -2f));
+            yield return WaitForCell("Clone_1", new Vector2(0f, -2f));
         }
 
         [UnityTest]
@@ -119,19 +129,24 @@ namespace TemporalEcho.Tests
             yield return WaitFor(() => cloneButton.interactable, "The first turn should allow creating a clone.");
             cloneButton.onClick.Invoke();
             cloneButton.onClick.Invoke();
-            yield return WaitForCell("Clone_1", new Vector2(0f, -2f));
+            yield return WaitForCell("Clone_1", new Vector2(0f, -3f));
+            yield return new WaitForSecondsRealtime(0.3f);
             Assert.That(GameObject.Find("Clone_2"), Is.Null);
             Assert.That(cloneButton.interactable, Is.False);
 
             yield return PressKey(Key.A);
             yield return WaitForCell("Player", new Vector2(-1f, -3f));
+            yield return WaitForCell("Clone_1", new Vector2(0f, -2f));
             yield return WaitFor(() => cloneButton.interactable, "The second turn should allow creating a clone.");
             yield return PressKey(Key.R);
-            yield return WaitForCell("Clone_2", new Vector2(-1f, -3f));
+            yield return WaitForCell("Clone_2", new Vector2(0f, -3f));
+            yield return new WaitForSecondsRealtime(0.3f);
             Assert.That(GameObject.Find("Clone_1"), Is.Not.Null);
 
             yield return PressKey(Key.D);
             yield return WaitForCell("Player", new Vector2(1f, -3f));
+            yield return WaitForCell("Clone_1", new Vector2(0f, -2f));
+            yield return WaitForCell("Clone_2", new Vector2(-1f, -3f));
             Assert.That(cloneButton.interactable, Is.False);
             cloneButton.onClick.Invoke();
             yield return PressKey(Key.R);
