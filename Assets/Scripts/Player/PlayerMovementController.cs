@@ -52,6 +52,9 @@ namespace TimeClone.Player
         public string ActorId => "Player";
         public event Action<Vector2, Vector3> OnMoveConfirmed;
 
+        /// <summary>Seconds one grid step takes.</summary>
+        public float StepDuration => movementSpeed > 0f ? gridStepDistance / movementSpeed : 0f;
+
 #if DOTWEEN
         private Tween movementTween;
         private Tween rotationTween;
