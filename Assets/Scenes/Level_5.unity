@@ -3019,10 +3019,6 @@ PrefabInstance:
       propertyPath: nextSceneIndex
       value: 6
       objectReference: {fileID: 0}
-    - target: {fileID: 2256776146957795892, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
-      propertyPath: m_TextStyleHashCode
-      value: -1183493901
-      objectReference: {fileID: 0}
     - target: {fileID: 4539227401191506203, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
       propertyPath: m_Name
       value: LevelExit
@@ -3074,10 +3070,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 2595065601627246337, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ffcc9bb743412a94a9661cf7179ae025, type: 3}
 --- !u!114 &573186348 stripped
 MonoBehaviour:

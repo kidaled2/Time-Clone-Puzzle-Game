@@ -18,6 +18,11 @@ public class PressurePlate : MonoBehaviour
     [SerializeField] private MeshRenderer plateRenderer;
     [SerializeField] private MeshRenderer baseRenderer;
     [SerializeField] private MeshRenderer[] accentRenderers;
+    [SerializeField] private MeshRenderer glowRenderer;
+
+    [Header("Press")]
+    [Tooltip("How far the surface sinks when pressed, in the plate's local units.")]
+    [SerializeField] private float pressDepth = 0.28f;
 
     [Header("Door Pairing")]
     [SerializeField] private SlidingDoor pairedDoor;
@@ -29,6 +34,8 @@ public class PressurePlate : MonoBehaviour
     private Coroutine colorCoroutine;
     private Color currentSurfaceColor;
     private MaterialPropertyBlock propertyBlock;
+    private Transform surfaceTransform;
+    private Vector3 surfaceRestPosition;
 
     private void Awake()
     {
@@ -46,6 +53,21 @@ public class PressurePlate : MonoBehaviour
         if (baseRenderer == null)
         {
             baseRenderer = GetComponent<MeshRenderer>();
+        }
+
+        if (glowRenderer == null)
+        {
+            Transform glow = transform.Find("Plate_Glow");
+            if (glow != null)
+            {
+                glowRenderer = glow.GetComponent<MeshRenderer>();
+            }
+        }
+
+        if (plateRenderer != null && plateRenderer.transform != transform)
+        {
+            surfaceTransform = plateRenderer.transform;
+            surfaceRestPosition = surfaceTransform.localPosition;
         }
 
         if (accentRenderers == null || accentRenderers.Length == 0)
@@ -138,17 +160,54 @@ public class PressurePlate : MonoBehaviour
         }
 
         Color start = currentSurfaceColor;
+        float startDepth = GetSurfaceDepth();
+        float targetDepth = IsActivated ? pressDepth : 0f;
+        SetGlow(IsActivated);
         float elapsed = 0f;
         const float duration = 0.2f;
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
-            SetAnimatedSurfaceColor(Color.Lerp(start, target, elapsed / duration));
+            float t = Mathf.Clamp01(elapsed / duration);
+            SetAnimatedSurfaceColor(Color.Lerp(start, target, t));
+            SetSurfaceDepth(Mathf.Lerp(startDepth, targetDepth, Mathf.SmoothStep(0f, 1f, t)));
             yield return null;
         }
 
+        SetSurfaceDepth(targetDepth);
         SetSurfaceColor(target);
         colorCoroutine = null;
+    }
+
+    private float GetSurfaceDepth()
+    {
+        return surfaceTransform != null ? surfaceRestPosition.y - surfaceTransform.localPosition.y : 0f;
+    }
+
+    private void SetSurfaceDepth(float depth)
+    {
+        if (surfaceTransform != null)
+        {
+            surfaceTransform.localPosition = surfaceRestPosition - new Vector3(0f, depth, 0f);
+        }
+    }
+
+    /// <summary>Soft additive square under the pressed plate, tinted with the mechanic colour.</summary>
+    private void SetGlow(bool visible)
+    {
+        if (glowRenderer == null)
+        {
+            return;
+        }
+
+        if (visible)
+        {
+            Color tint = MechanicColorPalette.GetAccent(colorVariant);
+            tint.a = 0.85f;
+            glowRenderer.sharedMaterial = MechanicMaterialCache.Get(glowRenderer.sharedMaterial, tint, Color.black);
+        }
+
+        glowRenderer.enabled = visible;
     }
 
     private MeshRenderer[] GetNamedRenderers(string namePart)
@@ -244,6 +303,8 @@ public class PressurePlate : MonoBehaviour
         }
 
         ApplyStaticVisuals();
+        SetSurfaceDepth(0f);
+        SetGlow(false);
         SetSurfaceColor(MechanicColorPalette.GetPlateInactiveColor(colorVariant));
     }
 }
