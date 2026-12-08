@@ -110,7 +110,7 @@ public class SlidingDoor : MonoBehaviour
 
         if (VFXManager.Instance != null)
         {
-            VFXManager.Instance.PlayDoorOpen(transform.position);
+            VFXManager.Instance.PlayDoorOpen(transform.position, transform.rotation, MechanicColorPalette.GetAccent(colorVariant));
         }
 
         if (slideCoroutine != null)

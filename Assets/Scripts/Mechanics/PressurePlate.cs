@@ -99,7 +99,7 @@ public class PressurePlate : MonoBehaviour
 
         if (IsActivated && VFXManager.Instance != null)
         {
-            VFXManager.Instance.PlayPressurePlateActivate(transform.position);
+            VFXManager.Instance.PlayPressurePlateActivate(transform.position, MechanicColorPalette.GetAccent(colorVariant));
         }
 
         if (pairedDoor != null)
