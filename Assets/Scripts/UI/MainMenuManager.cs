@@ -15,6 +15,8 @@ namespace TimeClone.UI
         [SerializeField] private GameObject creditsPanel;
         [SerializeField] private float creditsDuration = 3f;
 
+        public const string TutorialSceneName = "Level_Tutorial";
+
         public static bool enteredViaLevelSelect = false;
 
         private CanvasGroup creditsCanvasGroup;
@@ -42,10 +44,25 @@ namespace TimeClone.UI
             StopCreditsFlow();
         }
 
+        /// <summary>First-time players start with the tutorial; afterwards Start goes straight to Level 1.</summary>
         public void OnStartPressed()
         {
             enteredViaLevelSelect = false;
+            if (!TutorialGuide.IsCompleted && Application.CanStreamedLevelBeLoaded(TutorialSceneName))
+            {
+                SceneManager.LoadScene(TutorialSceneName);
+                return;
+            }
+
             SceneManager.LoadScene(1);
+        }
+
+        /// <summary>Replays the tutorial; finishing it continues to Level 1.</summary>
+        public void OnHowToPlayPressed()
+        {
+            StopCreditsFlow();
+            enteredViaLevelSelect = false;
+            SceneManager.LoadScene(TutorialSceneName);
         }
 
         public void OnLevelSelectPressed()

@@ -27,6 +27,9 @@ public class LevelExit : MonoBehaviour
     private bool isActive = true;
     private bool isTriggered;
 
+    /// <summary>Raised once when the player reaches an exit, before the completion sequence plays.</summary>
+    public static event System.Action LevelCompleted;
+
     private float baseLightIntensity = 2.5f;
     private float pulseSpeed = 2f;
     private float pulseAmount = 0.8f;
@@ -80,6 +83,7 @@ public class LevelExit : MonoBehaviour
     private IEnumerator CompleteLevel(Collider other)
     {
         Debug.Log("[LevelExit] Level complete!");
+        LevelCompleted?.Invoke();
 
         bool isNewBest = RecordBestTime(out float elapsedSeconds);
         LevelCompleteBanner banner = FindFirstObjectByType<LevelCompleteBanner>(FindObjectsInactive.Include);
