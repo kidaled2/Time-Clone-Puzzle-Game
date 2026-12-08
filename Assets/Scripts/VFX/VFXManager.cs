@@ -1,14 +1,26 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 public class VFXManager : MonoBehaviour
 {
-    [System.Serializable]
+    private sealed class PooledInstance
+    {
+        public ParticleSystem system;
+        public ParticleSystem.MinMaxGradient defaultStartColor;
+        public float duration;
+    }
+
     private sealed class PooledEffect
     {
         public GameObject prefab;
-        public Queue<ParticleSystem> available = new Queue<ParticleSystem>();
+        public readonly Queue<PooledInstance> available = new Queue<PooledInstance>();
+    }
+
+    private struct ActiveEffect
+    {
+        public PooledEffect pool;
+        public PooledInstance instance;
+        public float returnTime;
     }
 
     public static VFXManager Instance { get; private set; }
@@ -23,6 +35,7 @@ public class VFXManager : MonoBehaviour
     [SerializeField] private Transform pooledRoot;
 
     private readonly Dictionary<GameObject, PooledEffect> pools = new Dictionary<GameObject, PooledEffect>();
+    private readonly List<ActiveEffect> activeEffects = new List<ActiveEffect>(16);
 
     private void Awake()
     {
@@ -48,19 +61,62 @@ public class VFXManager : MonoBehaviour
         }
     }
 
+    private void Update()
+    {
+        // Return finished effects without per-play coroutines or WaitForSeconds allocations.
+        float now = Time.time;
+        for (int i = activeEffects.Count - 1; i >= 0; i--)
+        {
+            ActiveEffect effect = activeEffects[i];
+            if (now < effect.returnTime)
+            {
+                continue;
+            }
+
+            int last = activeEffects.Count - 1;
+            activeEffects[i] = activeEffects[last];
+            activeEffects.RemoveAt(last);
+            ReturnToPool(effect);
+        }
+    }
+
     public void PlayPressurePlateActivate(Vector3 position)
     {
-        PlayEffect(vfxPressurePlateActivate, position);
+        PlayEffect(vfxPressurePlateActivate, position, Quaternion.identity, null);
+    }
+
+    /// <summary>Plays the plate flash tinted with the plate's mechanic colour.</summary>
+    public void PlayPressurePlateActivate(Vector3 position, Color tint)
+    {
+        PlayEffect(vfxPressurePlateActivate, position, Quaternion.identity, tint);
     }
 
     public void PlayDoorOpen(Vector3 position)
     {
-        PlayEffect(vfxDoorOpen, position);
+        PlayEffect(vfxDoorOpen, position, Quaternion.identity, null);
+    }
+
+    /// <summary>Plays the door effect tinted with the door's mechanic colour.</summary>
+    public void PlayDoorOpen(Vector3 position, Color tint)
+    {
+        PlayEffect(vfxDoorOpen, position, Quaternion.identity, tint);
+    }
+
+    /// <summary>Plays the door effect aligned with the door panel and tinted with its mechanic colour.</summary>
+    public void PlayDoorOpen(Vector3 position, Quaternion rotation, Color tint)
+    {
+        PlayEffect(vfxDoorOpen, position, rotation, tint);
     }
 
     public void PlayCloneSpawn(Vector3 position)
     {
-        PlayEffect(vfxCloneSpawn, position);
+        PlayEffect(vfxCloneSpawn, position, Quaternion.identity, null);
+    }
+
+    /// <summary>Plays the spawn ring tinted with the clone's own colour.</summary>
+    public void PlayCloneSpawn(Vector3 position, Color tint)
+    {
+        PlayEffect(vfxCloneSpawn, position, Quaternion.identity, tint);
     }
 
     public void PlayBoxPush(Vector3 position)
@@ -73,67 +129,89 @@ public class VFXManager : MonoBehaviour
         Quaternion rotation = pushDirection.sqrMagnitude > 0.001f
             ? Quaternion.LookRotation(pushDirection.normalized, Vector3.up)
             : Quaternion.identity;
-        PlayEffect(vfxBoxPush, position, rotation);
+        PlayEffect(vfxBoxPush, position, rotation, null);
     }
 
     public void PlayLevelComplete(Vector3 position)
     {
-        PlayEffect(vfxLevelComplete, position);
+        PlayEffect(vfxLevelComplete, position, Quaternion.identity, null);
     }
 
-    private void PlayEffect(GameObject prefab, Vector3 position)
-    {
-        PlayEffect(prefab, position, Quaternion.identity);
-    }
-
-    private void PlayEffect(GameObject prefab, Vector3 position, Quaternion rotation)
+    private void PlayEffect(GameObject prefab, Vector3 position, Quaternion rotation, Color? tint)
     {
         if (prefab == null)
         {
             return;
         }
 
-        ParticleSystem particleSystem = GetOrCreateSystem(prefab);
-        if (particleSystem == null)
+        PooledEffect pool = GetOrCreatePool(prefab);
+        PooledInstance instance = GetOrCreateInstance(pool);
+        if (instance == null)
         {
             return;
         }
 
+        ParticleSystem particleSystem = instance.system;
         GameObject effectObject = particleSystem.gameObject;
         effectObject.transform.SetPositionAndRotation(position, rotation);
         effectObject.transform.SetParent(pooledRoot, true);
         effectObject.SetActive(true);
 
+        ParticleSystem.MainModule main = particleSystem.main;
+        if (tint.HasValue)
+        {
+            Color color = tint.Value;
+            color.a = 1f;
+            main.startColor = color;
+        }
+        else
+        {
+            main.startColor = instance.defaultStartColor;
+        }
+
         particleSystem.Clear(true);
         particleSystem.Play(true);
 
-        float effectDuration = GetEffectDuration(effectObject);
-        StartCoroutine(ReturnToPool(prefab, particleSystem, effectDuration));
+        activeEffects.Add(new ActiveEffect
+        {
+            pool = pool,
+            instance = instance,
+            returnTime = Time.time + instance.duration
+        });
     }
 
-    private ParticleSystem GetOrCreateSystem(GameObject prefab)
+    private PooledInstance GetOrCreateInstance(PooledEffect pool)
     {
-        PooledEffect pool = GetOrCreatePool(prefab);
         while (pool.available.Count > 0)
         {
-            ParticleSystem pooledSystem = pool.available.Dequeue();
-            if (pooledSystem != null)
+            PooledInstance pooled = pool.available.Dequeue();
+            if (pooled != null && pooled.system != null)
             {
-                return pooledSystem;
+                return pooled;
             }
         }
 
-        GameObject instance = Instantiate(prefab, pooledRoot);
-        instance.name = prefab.name;
-        instance.SetActive(false);
+        GameObject instanceObject = Instantiate(pool.prefab, pooledRoot);
+        instanceObject.name = pool.prefab.name;
+        instanceObject.SetActive(false);
 
-        ParticleSystem particleSystem = instance.GetComponent<ParticleSystem>();
+        ParticleSystem particleSystem = instanceObject.GetComponent<ParticleSystem>();
         if (particleSystem == null)
         {
-            particleSystem = instance.GetComponentInChildren<ParticleSystem>(true);
+            particleSystem = instanceObject.GetComponentInChildren<ParticleSystem>(true);
         }
 
-        return particleSystem;
+        if (particleSystem == null)
+        {
+            return null;
+        }
+
+        return new PooledInstance
+        {
+            system = particleSystem,
+            defaultStartColor = particleSystem.main.startColor,
+            duration = GetEffectDuration(instanceObject)
+        };
     }
 
     private PooledEffect GetOrCreatePool(GameObject prefab)
@@ -147,22 +225,19 @@ public class VFXManager : MonoBehaviour
         return pool;
     }
 
-    private IEnumerator ReturnToPool(GameObject prefab, ParticleSystem particleSystem, float delay)
+    private void ReturnToPool(ActiveEffect effect)
     {
-        yield return new WaitForSeconds(delay);
-
+        ParticleSystem particleSystem = effect.instance.system;
         if (particleSystem == null)
         {
-            yield break;
+            return;
         }
 
         particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         GameObject effectObject = particleSystem.gameObject;
         effectObject.SetActive(false);
         effectObject.transform.SetParent(pooledRoot, false);
-
-        PooledEffect pool = GetOrCreatePool(prefab);
-        pool.available.Enqueue(particleSystem);
+        effect.pool.available.Enqueue(effect.instance);
     }
 
     private float GetEffectDuration(GameObject effectObject)

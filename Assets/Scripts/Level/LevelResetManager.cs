@@ -414,7 +414,14 @@ public class LevelResetManager : MonoBehaviour
 
         if (VFXManager.Instance != null)
         {
-            VFXManager.Instance.PlayCloneSpawn(playerStart);
+            if (bodyMaterial != null)
+            {
+                VFXManager.Instance.PlayCloneSpawn(playerStart, bodyMaterial.color);
+            }
+            else
+            {
+                VFXManager.Instance.PlayCloneSpawn(playerStart);
+            }
         }
     }
 
