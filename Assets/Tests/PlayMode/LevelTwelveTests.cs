@@ -80,7 +80,7 @@ namespace TemporalEcho.Tests
             yield return StartCloneTurn();
             AssertCell(player, -2, -2);
 
-            // Clones replay from the player's first move, so step towards the corridor first.
+            // The clone starts with the turn; head towards the corridor while it reaches the signal plate.
             yield return Move(Key.W);
             yield return Move(Key.A);
             var firstClone = GameObject.Find("Clone_1");

@@ -69,10 +69,9 @@ namespace TemporalEcho.Tests
             yield return PressKey(Key.R);
             yield return PressKey(Key.R);
             Assert.That(cloneButton.interactable, Is.False);
-            yield return WaitForCell("Clone_1", new Vector2(0f, -3f));
-            yield return new WaitForSecondsRealtime(0.6f);
-            Assert.That(Cell(GameObject.Find("Clone_1")), Is.EqualTo(new Vector2(0f, -3f)),
-                "Clones wait for the player's first move before replaying.");
+            yield return WaitForCell("Clone_1", new Vector2(0f, -2f));
+            Assert.That(Cell(player), Is.EqualTo(new Vector2(0f, -3f)),
+                "Clones replay as soon as the turn starts, without waiting for the player.");
             Assert.That(GameObject.Find("Clone_2"), Is.Null);
             Assert.That(Cell(player), Is.EqualTo(new Vector2(0f, -3f)));
 
@@ -107,9 +106,7 @@ namespace TemporalEcho.Tests
             yield return WaitForCell("Player", new Vector2(0f, -2f));
 
             yield return Touch(3, buttonCenter, buttonCenter);
-            yield return WaitForCell("Clone_1", new Vector2(0f, -3f));
-            yield return new WaitForSecondsRealtime(0.6f);
-            Assert.That(Cell(GameObject.Find("Clone_1")), Is.EqualTo(new Vector2(0f, -3f)));
+            yield return WaitForCell("Clone_1", new Vector2(0f, -2f));
             Assert.That(cloneButton.interactable, Is.False);
             Assert.That(Cell(player), Is.EqualTo(new Vector2(0f, -3f)));
 
