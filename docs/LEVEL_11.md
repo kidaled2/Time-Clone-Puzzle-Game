@@ -6,7 +6,7 @@ Başlangıç merkezde, çıkış hemen güneyde. Üç tur, iki klon ve bölüm g
 
 ## Bir çözüm
 
-Yönler oyuncunun hareket eksenlerine göredir. W kuzey, D doğudur. Her satır bir önceki satırın sonundan devam eder.
+Yönler oyuncunun hareket eksenlerine göredir. W kuzey, D doğudur. Kamera diğer bölümlerle aynı 45° eğim, −45° yaw ve sıfır yuvarlanma açısındadır (orto 5,2, portrede `OrthographicBoardFraming` 7,6); W ekranda sağ üste, D sağ alta gider. Her satır bir önceki satırın sonundan devam eder.
 
 | Hedef | Batı kolu · ilk kayıt | Doğu kolu · ikinci kayıt | Kuzey kolu · son tur |
 |---|---|---|---|

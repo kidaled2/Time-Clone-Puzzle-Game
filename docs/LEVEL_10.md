@@ -14,7 +14,7 @@ Bir oyuncunun bütün işi yapamayacağı, iki klonun **aynı kutuyu** birbirine
 - Üst platform: başlangıçtan batıya `(-1,-3), (-2,-3), (-2,-2), (-2,-1)`; sağ kola `(1,-3), (1,-2), (1,-1)`. Çıkış platformu `(1,1), (1,2)`.
 - Çıkış `(1,2)`. `(1,0)` altında üst döşeme yoktur.
 - Platformların altında destek duvarları vardır. Ek istasyon duvarları `(-1,-2), (-1,-1), (-3,0), (-2,1), (-1,1), (0,1), (2,0)` konumlarında iş alanlarını çevreler. Dış zemin yürünebilir olsa da istasyonlara yandan giriş veya yeniden üst kata çıkış sağlamaz.
-- Kamera aşağıdaki çalışma noktalarını göstermek için daha dik açıyla bakar. Kullanıcı tercihi gereği eşleştirme numarası ve sarı kutu hedefi çerçevesi bulunmaz.
+- Kamera diğer bölümlerle aynı 45° eğim, −45° yaw ve sıfır yuvarlanma açısıyla bakar (orto 6, portrede `OrthographicBoardFraming` 10,6). Bu açıda alt istasyon zemin karolarının çoğu üst platform ve destek bloklarının arkasında kalır; aktörlerin üst yarısı ve kutunun üstü görünür. Kullanıcı tercihi gereği eşleştirme numarası ve sarı kutu hedefi çerçevesi bulunmaz.
 
 ## Çözüm
 
