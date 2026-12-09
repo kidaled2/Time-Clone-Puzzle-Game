@@ -29,6 +29,7 @@ public static class HudArtBuilder
     // Top-bar panel height and the inner margin kept clear between content and the neon frame.
     private const float TopBarHeight = 108f;
     private const float ContentMargin = 20f;
+    private const float PauseStackLift = 94f;
 
     private static readonly Color Navy = new Color(0.02f, 0.03f, 0.08f, 0.84f);
     private static readonly Color Cyan = new Color(0.25f, 0.9f, 1f, 1f);
@@ -311,6 +312,9 @@ public static class HudArtBuilder
 
         // Taller than before so the buttons clear the neon frame.
         ((RectTransform)card).sizeDelta = new Vector2(600f, 480f);
+        // Centre the card plus the audio popup below it (card top +240, popup bottom -340 - 88 = -428), so
+        // the popup clears the home indicator / gesture bar on short 21:9 landscape screens.
+        ((RectTransform)card).anchoredPosition = new Vector2(0f, PauseStackLift);
         StylePanel(card, frame, fill, Cyan, 0.8f);
         card.GetComponent<Image>().color = OpaqueNavy;
         Transform title = card.Find("PauseTitle");

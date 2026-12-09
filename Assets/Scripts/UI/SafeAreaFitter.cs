@@ -7,6 +7,14 @@ using UnityEngine;
 [RequireComponent(typeof(RectTransform))]
 public sealed class SafeAreaFitter : MonoBehaviour
 {
+#if UNITY_EDITOR
+    /// <summary>
+    /// Editor/test only: a pixel-space safe area used instead of <see cref="Screen.safeArea"/> (which is the
+    /// whole screen in the Game view) to check notch and home-indicator insets. Not compiled into builds.
+    /// </summary>
+    public static Rect? DebugSafeAreaOverride;
+#endif
+
     private RectTransform rectTransform;
     private Rect appliedSafeArea;
     private Vector2Int appliedScreenSize;
@@ -19,7 +27,7 @@ public sealed class SafeAreaFitter : MonoBehaviour
 
     private void Update()
     {
-        if (Screen.safeArea != appliedSafeArea || Screen.width != appliedScreenSize.x || Screen.height != appliedScreenSize.y)
+        if (CurrentSafeArea() != appliedSafeArea || Screen.width != appliedScreenSize.x || Screen.height != appliedScreenSize.y)
         {
             Apply();
         }
@@ -27,7 +35,7 @@ public sealed class SafeAreaFitter : MonoBehaviour
 
     private void Apply()
     {
-        Rect safeArea = Screen.safeArea;
+        Rect safeArea = CurrentSafeArea();
         appliedSafeArea = safeArea;
         appliedScreenSize = new Vector2Int(Screen.width, Screen.height);
         if (Screen.width <= 0 || Screen.height <= 0)
@@ -46,5 +54,16 @@ public sealed class SafeAreaFitter : MonoBehaviour
         rectTransform.anchorMax = max;
         rectTransform.offsetMin = Vector2.zero;
         rectTransform.offsetMax = Vector2.zero;
+    }
+
+    private static Rect CurrentSafeArea()
+    {
+#if UNITY_EDITOR
+        if (DebugSafeAreaOverride.HasValue)
+        {
+            return DebugSafeAreaOverride.Value;
+        }
+#endif
+        return Screen.safeArea;
     }
 }
