@@ -13,6 +13,9 @@ namespace TimeClone.Recording
         private bool isRecording;
         private float recordingStartTime;
 
+        /// <summary>True between StartRecording and StopRecording.</summary>
+        public bool IsRecording => isRecording;
+
         private void Awake()
         {
             if (movementController == null)
