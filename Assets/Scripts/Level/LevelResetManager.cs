@@ -24,6 +24,9 @@ public class LevelResetManager : MonoBehaviour
     [Header("Boxes")]
     [SerializeField] private List<PushableBox> allBoxes = new List<PushableBox>();
 
+    [Header("Collapsing Tiles")]
+    [SerializeField] private List<CollapsingTile> allTiles = new List<CollapsingTile>();
+
     [Header("Clone Materials")]
     [SerializeField] private Material cloneMaterial1Body;
     [SerializeField] private Material cloneMaterial1Rim;
@@ -65,6 +68,7 @@ public class LevelResetManager : MonoBehaviour
             : (player != null ? player.transform.position : Vector3.zero);
 
         SyncBoxReferences();
+        SyncTileReferences();
         TryAutoBindEndTurnButton();
 
         if (turnTimer != null)
@@ -235,6 +239,16 @@ public class LevelResetManager : MonoBehaviour
         }
 
         yield return null;
+
+        // After the destroyed clones are gone and the player is back at the start, so no late step
+        // report from the previous turn can crack a restored tile.
+        for (int i = 0; i < allTiles.Count; i++)
+        {
+            if (allTiles[i] != null)
+            {
+                allTiles[i].ResetTile();
+            }
+        }
 
         currentTurn++;
 
@@ -534,6 +548,20 @@ public class LevelResetManager : MonoBehaviour
 
         int maxTurnsForUi = levelConfig != null ? levelConfig.maxTurns : 0;
         cloneCounterUI.UpdateCloneDisplay(currentTurn, maxTurnsForUi);
+    }
+
+    private void SyncTileReferences()
+    {
+        allTiles.RemoveAll(tile => tile == null);
+
+        CollapsingTile[] sceneTiles = FindObjectsByType<CollapsingTile>(FindObjectsSortMode.None);
+        for (int i = 0; i < sceneTiles.Length; i++)
+        {
+            if (!allTiles.Contains(sceneTiles[i]))
+            {
+                allTiles.Add(sceneTiles[i]);
+            }
+        }
     }
 
     private void SyncBoxReferences()

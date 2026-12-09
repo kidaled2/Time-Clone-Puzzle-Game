@@ -271,6 +271,7 @@ namespace TimeClone.Player
                 StopCoroutine(moveRoutine);
             }
 
+            CollapsingTile.NotifyActorStep(this, currentPosition, targetPosition);
             OnMoveConfirmed?.Invoke(inputDirection, targetPosition);
             StartMovement(targetPosition, worldDirection);
         }

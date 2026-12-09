@@ -130,7 +130,7 @@ namespace TemporalEcho.Tests
             deadline = Time.realtimeSinceStartup + 4f;
             while (SceneManager.GetActiveScene().name == "Level_12" && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("MainMenu"));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Level_13"));
         }
 
         private IEnumerator FinishCorridorEntry()
