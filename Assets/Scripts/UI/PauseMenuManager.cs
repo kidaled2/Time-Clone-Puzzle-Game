@@ -15,7 +15,7 @@ namespace TimeClone.UI
 
             if (inputHandler != null)
             {
-                inputHandler.SetInputEnabled(false);
+                inputHandler.SetInputPaused(true);
             }
 
             if (pauseMenuPanel != null)
@@ -30,7 +30,7 @@ namespace TimeClone.UI
 
             if (inputHandler != null)
             {
-                inputHandler.SetInputEnabled(true);
+                inputHandler.SetInputPaused(false);
             }
 
             if (pauseMenuPanel != null)
