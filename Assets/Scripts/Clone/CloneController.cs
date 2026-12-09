@@ -255,6 +255,7 @@ public class CloneController : MonoBehaviour, IActorTag
 
             lastStepBlocked = false;
             isStepping = true;
+            CollapsingTile.NotifyActorStep(this, transform.position, target);
 
             PlayStepFlash();
             if (squashStretch != null)

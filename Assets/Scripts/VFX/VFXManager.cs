@@ -132,6 +132,16 @@ public class VFXManager : MonoBehaviour
         PlayEffect(vfxBoxPush, position, rotation, null);
     }
 
+    /// <summary>
+    /// Dust puff for a collapsing floor tile at its cell centre. Reuses the pooled box-push dust ring
+    /// (16 particles, Mat_VFXParticles), laid flat on the cell and tinted neutral grey.
+    /// </summary>
+    public void PlayTileCollapse(Vector3 cellPosition, Color tint)
+    {
+        // The box-push ring sits 0.44 below its origin (a box centre); lift it so the ring lands on the floor.
+        PlayEffect(vfxBoxPush, cellPosition + new Vector3(0f, 0.44f, 0f), Quaternion.identity, tint);
+    }
+
     public void PlayLevelComplete(Vector3 position)
     {
         PlayEffect(vfxLevelComplete, position, Quaternion.identity, null);

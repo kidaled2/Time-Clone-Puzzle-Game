@@ -47,7 +47,7 @@ public static class HudArtBuilder
     private static readonly string[] LevelScenes =
     {
         "Level_1", "Level_2", "Level_3", "Level_4", "Level_5", "Level_6",
-        "Level_7", "Level_8", "Level_9", "Level_10", "Level_11", "Level_12", "Level_Tutorial", "_LevelTemplate",
+        "Level_7", "Level_8", "Level_9", "Level_10", "Level_11", "Level_12", "Level_13", "Level_Tutorial", "_LevelTemplate",
     };
 
     [MenuItem("Temporal Echo/Art/Build HUD (All Levels)")]
