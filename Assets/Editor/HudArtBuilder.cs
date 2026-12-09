@@ -16,6 +16,7 @@ public static class HudArtBuilder
     private const string FramePath = TextureFolder + "/HUD_Frame.png";
     private const string FillPath = TextureFolder + "/HUD_Fill.png";
     private const string PipPath = TextureFolder + "/HUD_Pip.png";
+    private const string CloneIconsPath = TextureFolder + "/HUD_CloneIcons.png";
     private const string CloneIconPath = "Assets/Prefabs/UI/CloneIcon.prefab";
     private const string ButtonArtFolder = "Assets/Images/UI_Elements_Updated";
     private const string MainMenuPath = "Assets/Scenes/MainMenu.unity";
@@ -40,6 +41,8 @@ public static class HudArtBuilder
     private static readonly Color ExitGreen = new Color(0.35f, 1f, 0.55f, 1f);
     private static readonly Color LabelCyan = new Color(0.62f, 0.88f, 1f, 0.85f);
     private static readonly Color TextWhite = new Color(0.9f, 0.97f, 1f, 1f);
+    // REC: red is not a mechanic colour; filled vs hollow carries the meaning.
+    private static readonly Color RecRed = new Color(1f, 0.3f, 0.36f, 1f);
 
     private static readonly string[] LevelScenes =
     {
@@ -54,7 +57,7 @@ public static class HudArtBuilder
         Sprite frame = AssetDatabase.LoadAssetAtPath<Sprite>(FramePath);
         Sprite fill = AssetDatabase.LoadAssetAtPath<Sprite>(FillPath);
         Sprite pip = AssetDatabase.LoadAssetAtPath<Sprite>(PipPath);
-        StyleCloneIcon(pip);
+        StyleCloneIcon(AssetDatabase.LoadAssetAtPath<Texture2D>(CloneIconsPath));
 
         foreach (string name in LevelScenes)
         {
@@ -222,10 +225,10 @@ public static class HudArtBuilder
         {
             var text = label.GetComponent<TextMeshProUGUI>();
             var labelRect = (RectTransform)label;
-            // One row like the timer: label on the left, icons on the right, both vertically centred.
+            // Label in the upper half on the left, the REC dot below it, clone icons on the right.
             Stretch(labelRect);
-            labelRect.offsetMin = new Vector2(ContentMargin + 6f, 0f);
-            labelRect.offsetMax = new Vector2(-ContentMargin, 0f);
+            labelRect.offsetMin = new Vector2(ContentMargin + 6f, 46f);
+            labelRect.offsetMax = new Vector2(-ContentMargin, -10f);
             text.fontSize = 22f;
             text.fontStyle = FontStyles.Bold;
             text.characterSpacing = 6f;
@@ -249,6 +252,63 @@ public static class HudArtBuilder
                 layout.spacing = 10f;
                 layout.childAlignment = TextAnchor.MiddleRight;
             }
+        }
+
+        BuildRecIndicator(panel);
+    }
+
+    /// <summary>
+    /// Small REC dot plus label under the CLONE label. CloneCounterUI fills the dot while the player's moves
+    /// are recorded and hides it in the last turn. The dot samples the clone icon texture, so it batches
+    /// with the icons.
+    /// </summary>
+    private static void BuildRecIndicator(Transform panel)
+    {
+        Texture2D atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(CloneIconsPath);
+        Transform existing = panel.Find("RecIndicator");
+        RectTransform root = existing != null
+            ? (RectTransform)existing
+            : new GameObject("RecIndicator", typeof(RectTransform)).GetComponent<RectTransform>();
+        root.SetParent(panel, false);
+        root.anchorMin = root.anchorMax = new Vector2(0f, 0f);
+        root.pivot = new Vector2(0f, 0f);
+        root.anchoredPosition = new Vector2(ContentMargin + 6f, 18f);
+        root.sizeDelta = new Vector2(110f, 30f);
+        root.localScale = Vector3.one;
+
+        Transform dotTransform = root.Find("RecDot");
+        RawImage dot = dotTransform != null
+            ? dotTransform.GetComponent<RawImage>()
+            : new GameObject("RecDot", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+        dot.transform.SetParent(root, false);
+        var dotRect = (RectTransform)dot.transform;
+        dotRect.anchorMin = dotRect.anchorMax = new Vector2(0f, 0.5f);
+        dotRect.pivot = new Vector2(0f, 0.5f);
+        dotRect.anchoredPosition = Vector2.zero;
+        dotRect.sizeDelta = new Vector2(24f, 24f);
+        dot.texture = atlas;
+        dot.uvRect = CloneIconAtlas.Uv(CloneIconAtlas.RecLine);
+        dot.color = RecRed;
+        dot.raycastTarget = false;
+
+        TextMeshProUGUI label = EnsureText(root, "RecLabel", "REC", 18f, new Color(1f, 0.72f, 0.74f, 0.9f));
+        var labelRect = (RectTransform)label.transform;
+        Stretch(labelRect);
+        labelRect.offsetMin = new Vector2(32f, 0f);
+        label.fontStyle = FontStyles.Bold;
+        label.characterSpacing = 6f;
+        label.alignment = TextAlignmentOptions.MidlineLeft;
+
+        var counter = panel.GetComponent<CloneCounterUI>();
+        if (counter != null)
+        {
+            var serialized = new SerializedObject(counter);
+            serialized.FindProperty("recorder").objectReferenceValue =
+                Object.FindFirstObjectByType<TimeClone.Recording.MovementRecorder>(FindObjectsInactive.Include);
+            serialized.FindProperty("recIndicator").objectReferenceValue = root.gameObject;
+            serialized.FindProperty("recDot").objectReferenceValue = dot;
+            serialized.FindProperty("recColor").colorValue = RecRed;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 
@@ -712,14 +772,35 @@ public static class HudArtBuilder
         rect.offsetMax = Vector2.zero;
     }
 
-    private static void StyleCloneIcon(Sprite pip)
+    /// <summary>
+    /// Clone counter icon: a RawImage over the clone icon texture (CloneCounterUI picks the cell) with a
+    /// hidden NextHalo child that marks the next clone. One texture keeps the icons in one UI batch.
+    /// </summary>
+    private static void StyleCloneIcon(Texture2D atlas)
     {
         GameObject icon = PrefabUtility.LoadPrefabContents(CloneIconPath);
-        var image = icon.GetComponent<Image>();
-        image.sprite = pip;
-        image.preserveAspect = true;
+        if (icon.TryGetComponent(out Image oldImage))
+        {
+            Object.DestroyImmediate(oldImage);
+        }
+
+        RawImage image = icon.TryGetComponent(out RawImage existing) ? existing : icon.AddComponent<RawImage>();
+        image.texture = atlas;
+        image.uvRect = CloneIconAtlas.Uv(CloneIconAtlas.CircleFill);
         image.raycastTarget = false;
         ((RectTransform)icon.transform).sizeDelta = new Vector2(36f, 36f);
+
+        Transform haloTransform = icon.transform.Find("NextHalo");
+        RawImage halo = haloTransform != null
+            ? haloTransform.GetComponent<RawImage>()
+            : new GameObject("NextHalo", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+        halo.transform.SetParent(icon.transform, false);
+        Stretch((RectTransform)halo.transform);
+        halo.texture = atlas;
+        halo.uvRect = CloneIconAtlas.Uv(CloneIconAtlas.CircleHalo);
+        halo.raycastTarget = false;
+        halo.gameObject.SetActive(false);
+
         PrefabUtility.SaveAsPrefabAsset(icon, CloneIconPath);
         PrefabUtility.UnloadPrefabContents(icon);
     }
@@ -732,11 +813,92 @@ public static class HudArtBuilder
         WriteTexture(FramePath, PanelSize, FramePixel);
         WriteTexture(FillPath, PanelSize, FillPixel);
         WriteTexture(PipPath, 64, PipPixel);
+        WriteCloneIcons();
         AssetDatabase.Refresh();
 
         ConfigureSprite(FramePath, SliceBorder);
         ConfigureSprite(FillPath, SliceBorder);
         ConfigureSprite(PipPath, 0);
+
+        var iconImporter = (TextureImporter)AssetImporter.GetAtPath(CloneIconsPath);
+        iconImporter.textureType = TextureImporterType.Default;
+        iconImporter.mipmapEnabled = false;
+        iconImporter.alphaIsTransparency = true;
+        iconImporter.wrapMode = TextureWrapMode.Clamp;
+        iconImporter.filterMode = FilterMode.Bilinear;
+        iconImporter.textureCompression = TextureImporterCompression.Uncompressed;
+        iconImporter.npotScale = TextureImporterNPOTScale.None;
+        iconImporter.SaveAndReimport();
+    }
+
+    /// <summary>Clone icon texture, laid out as CloneIconAtlas describes (white shapes, tinted by the UI).</summary>
+    private static void WriteCloneIcons()
+    {
+        int cell = CloneIconAtlas.CellSize;
+        int width = cell * CloneIconAtlas.Columns;
+        int height = cell * CloneIconAtlas.Rows;
+        var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        var pixels = new Color32[width * height];
+        PixelAlpha[] shapes = new PixelAlpha[CloneIconAtlas.Columns * CloneIconAtlas.Rows];
+        shapes[Index(CloneIconAtlas.CircleFill)] = (x, y, s) => Glowing(Circle(x, y) - 17f);
+        shapes[Index(CloneIconAtlas.CircleLine)] = (x, y, s) => Glowing(Mathf.Abs(Circle(x, y) - 15.5f) - 2.5f);
+        shapes[Index(CloneIconAtlas.DiamondFill)] = (x, y, s) => Glowing(Diamond(x, y) - 14f);
+        shapes[Index(CloneIconAtlas.DiamondLine)] = (x, y, s) => Glowing(Mathf.Abs(Diamond(x, y) - 12f) - 2.5f);
+        shapes[Index(CloneIconAtlas.CircleHalo)] = (x, y, s) => Glowing(Mathf.Abs(Circle(x, y) - 24.5f) - 1.4f);
+        shapes[Index(CloneIconAtlas.DiamondHalo)] = (x, y, s) => Glowing(Mathf.Abs(Diamond(x, y) - 19.5f) - 1.4f);
+        shapes[Index(CloneIconAtlas.RecFill)] = (x, y, s) => Mathf.Clamp01(0.5f - (Circle(x, y) - 19f));
+        shapes[Index(CloneIconAtlas.RecLine)] = (x, y, s) => Mathf.Clamp01(0.5f - (Mathf.Abs(Circle(x, y) - 16f) - 3.5f));
+
+        for (int row = 0; row < CloneIconAtlas.Rows; row++)
+        {
+            for (int column = 0; column < CloneIconAtlas.Columns; column++)
+            {
+                PixelAlpha shape = shapes[row * CloneIconAtlas.Columns + column];
+                int originY = (CloneIconAtlas.Rows - 1 - row) * cell;
+                for (int y = 0; y < cell; y++)
+                {
+                    for (int x = 0; x < cell; x++)
+                    {
+                        float a = shape != null ? Mathf.Clamp01(shape(x + 0.5f, y + 0.5f, cell)) : 0f;
+                        // Fade the soft glow out before the cell border so no faint square shows around icons.
+                        float edge = Mathf.Min(Mathf.Min(x + 0.5f, cell - x - 0.5f), Mathf.Min(y + 0.5f, cell - y - 0.5f));
+                        a *= Mathf.Clamp01((edge - 1f) / 4f);
+                        pixels[(originY + y) * width + column * cell + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                    }
+                }
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        File.WriteAllBytes(CloneIconsPath, texture.EncodeToPNG());
+        Object.DestroyImmediate(texture);
+    }
+
+    private static int Index(Vector2Int cell)
+    {
+        return cell.y * CloneIconAtlas.Columns + cell.x;
+    }
+
+    private static float Circle(float x, float y)
+    {
+        float half = CloneIconAtlas.CellSize * 0.5f;
+        return new Vector2(x - half, y - half).magnitude;
+    }
+
+    /// <summary>Distance-like measure of a screen diamond (rotated square): its inradius at the edges.</summary>
+    private static float Diamond(float x, float y)
+    {
+        float half = CloneIconAtlas.CellSize * 0.5f;
+        return (Mathf.Abs(x - half) + Mathf.Abs(y - half)) * 0.70710678f;
+    }
+
+    /// <summary>Anti-aliased core for a signed distance plus the soft neon glow the pips use.</summary>
+    private static float Glowing(float d)
+    {
+        float core = Mathf.Clamp01(0.5f - d);
+        float glow = d > 0f ? 0.45f * Mathf.Exp(-d / 2.5f) : 0f;
+        return Mathf.Max(core, glow);
     }
 
     private delegate float PixelAlpha(float x, float y, int size);

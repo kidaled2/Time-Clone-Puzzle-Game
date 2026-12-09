@@ -36,6 +36,14 @@ public class CloneController : MonoBehaviour, IActorTag
     private List<MovementFrame> frames;
     private bool isReplaying;
     private float moveSpeed = 8f;
+
+    // Replay state read by the status ring (CloneStatusRing). Plain fields: reading them allocates nothing.
+    private float replayStartTime = -1f;
+    private float replayDuration;
+    private bool isStepping;
+    private bool lastStepBlocked;
+    private Vector3 blockedDirection;
+    private bool replayFinished;
     private Material bodyRuntimeMaterial;
     private Vector3 spawnRestScale = Vector3.one;
     private Coroutine spawnRoutine;
@@ -49,6 +57,40 @@ public class CloneController : MonoBehaviour, IActorTag
 #endif
 
     public string ActorId => actorId;
+
+    /// <summary>Replay progress 0-1: 0 before the replay starts, 1 once the last recorded step has ended.</summary>
+    public float Progress
+    {
+        get
+        {
+            if (replayFinished)
+            {
+                return 1f;
+            }
+
+            if (replayStartTime < 0f || replayDuration <= 0f)
+            {
+                return 0f;
+            }
+
+            return Mathf.Clamp01((Time.time - replayStartTime) / replayDuration);
+        }
+    }
+
+    /// <summary>True while the replay coroutine runs (including waits between recorded steps).</summary>
+    public bool IsReplaying => isReplaying;
+
+    /// <summary>True while a recorded step is being tweened.</summary>
+    public bool IsStepping => isStepping;
+
+    /// <summary>True while the replay waits after its last recorded step was skipped (wall, closed door, stuck box or off-route).</summary>
+    public bool IsBlocked => isReplaying && !isStepping && lastStepBlocked;
+
+    /// <summary>True once every recorded frame has been processed. The clone stays in place.</summary>
+    public bool IsFinished => replayFinished;
+
+    /// <summary>World direction of the last skipped step.</summary>
+    public Vector3 BlockedDirection => blockedDirection;
 
     private void Awake()
     {
@@ -155,12 +197,16 @@ public class CloneController : MonoBehaviour, IActorTag
     {
         StopAllCoroutines();
         isReplaying = false;
+        isStepping = false;
     }
 
     private IEnumerator ReplayCoroutine()
     {
         isReplaying = true;
-        float replayStartTime = Time.time;
+        replayFinished = false;
+        lastStepBlocked = false;
+        replayStartTime = Time.time;
+        replayDuration = frames[frames.Count - 1].timestamp + 1f / moveSpeed;
 
         for (int i = 0; i < frames.Count; i++)
         {
@@ -184,6 +230,7 @@ public class CloneController : MonoBehaviour, IActorTag
             // After a blocked step the clone waits in place instead of jumping across the obstacle.
             if (!IsOneStepAway(target, isoDirection))
             {
+                MarkStepBlocked(isoDirection);
                 continue;
             }
 
@@ -195,14 +242,19 @@ public class CloneController : MonoBehaviour, IActorTag
                     bool pushed = box.TryPush(isoDirection);
                     if (!pushed)
                     {
+                        MarkStepBlocked(isoDirection);
                         continue;
                     }
                 }
             }
-            else if (IsBlocked(target))
+            else if (IsTargetBlocked(target))
             {
+                MarkStepBlocked(isoDirection);
                 continue;
             }
+
+            lastStepBlocked = false;
+            isStepping = true;
 
             PlayStepFlash();
             if (squashStretch != null)
@@ -232,9 +284,17 @@ public class CloneController : MonoBehaviour, IActorTag
             }
 
             transform.position = target;
+            isStepping = false;
         }
 
         isReplaying = false;
+        replayFinished = true;
+    }
+
+    private void MarkStepBlocked(Vector3 isoDirection)
+    {
+        lastStepBlocked = true;
+        blockedDirection = isoDirection;
     }
 
     private bool IsOneStepAway(Vector3 target, Vector3 isoDirection)
@@ -360,7 +420,7 @@ public class CloneController : MonoBehaviour, IActorTag
         return transform.position.y;
     }
 
-    private bool IsBlocked(Vector3 targetPosition)
+    private bool IsTargetBlocked(Vector3 targetPosition)
     {
         Vector3 checkCenter = targetPosition + (Vector3.up * obstacleCheckVerticalOffset);
         return Physics.CheckBox(
