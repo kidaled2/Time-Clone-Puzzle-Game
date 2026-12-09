@@ -3659,7 +3659,7 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 6.3
+  orthographic size: 6
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
@@ -3683,8 +3683,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 594301588}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.46193975, y: -0.3314136, z: 0.19134173, w: 0.8001031}
-  m_LocalPosition: {x: 7.0710683, y: 17.920507, z: -7.471068}
+  m_LocalRotation: {x: 0.35355338, y: -0.35355338, z: 0.1464466, w: 0.8535535}
+  m_LocalPosition: {x: 10.286, y: 14, z: -10.286}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3746,7 +3746,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b08140f8a3ed7294ea7dc717f065e1b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  minimumWidth: 11.2
+  minimumWidth: 10.6
 --- !u!1 &615320091
 GameObject:
   m_ObjectHideFlags: 0
