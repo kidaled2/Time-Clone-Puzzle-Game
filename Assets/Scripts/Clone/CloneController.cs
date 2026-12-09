@@ -29,6 +29,9 @@ public class CloneController : MonoBehaviour, IActorTag
     [SerializeField] private Color stepFlashColor = Color.cyan;
     [SerializeField] private float stepFlashDuration = 0.1f;
 
+    // Shared overlap buffer: clone replay runs on the main thread, so one buffer serves every clone.
+    private static readonly Collider[] OverlapHits = new Collider[16];
+
     private string actorId = "Clone_1";
     private List<MovementFrame> frames;
     private bool isReplaying;
@@ -36,7 +39,7 @@ public class CloneController : MonoBehaviour, IActorTag
     private Material bodyRuntimeMaterial;
     private Vector3 spawnRestScale = Vector3.one;
     private Coroutine spawnRoutine;
-    private Coroutine flashRoutine;
+    private float flashStartTime = -1f;
     private PlayerMovementTrailController movementTrail;
     private ActorSquashStretch squashStretch;
 
@@ -207,35 +210,31 @@ public class CloneController : MonoBehaviour, IActorTag
                 squashStretch.PlayStep(1f / moveSpeed);
             }
 
-            yield return StartCoroutine(MoveToTarget(target));
+            // The step is tweened inline (not a nested coroutine) so replay allocates nothing per step.
+            float elapsed = 0f;
+            float duration = 1f / moveSpeed;
+            Vector3 start = transform.position;
+
+            Vector3 direction = target - start;
+            direction.y = 0f;
+            if (direction != Vector3.zero)
+            {
+                transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+            }
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float smoothT = Mathf.SmoothStep(0f, 1f, t);
+                transform.position = Vector3.Lerp(start, target, smoothT);
+                yield return null;
+            }
+
+            transform.position = target;
         }
 
         isReplaying = false;
-    }
-
-    private IEnumerator MoveToTarget(Vector3 target)
-    {
-        float elapsed = 0f;
-        float duration = 1f / moveSpeed;
-        Vector3 start = transform.position;
-
-        Vector3 direction = target - start;
-        direction.y = 0f;
-        if (direction != Vector3.zero)
-        {
-            transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
-        }
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-            float smoothT = Mathf.SmoothStep(0f, 1f, t);
-            transform.position = Vector3.Lerp(start, target, smoothT);
-            yield return null;
-        }
-
-        transform.position = target;
     }
 
     private bool IsOneStepAway(Vector3 target, Vector3 isoDirection)
@@ -260,19 +259,20 @@ public class CloneController : MonoBehaviour, IActorTag
             Mathf.Round(position.x),
             groundFloorY + obstacleCheckVerticalOffset,
             Mathf.Round(position.z));
-        Collider[] hits = Physics.OverlapBox(
+        int hitCount = Physics.OverlapBoxNonAlloc(
             checkCenter,
             obstacleCheckHalfExtents,
+            OverlapHits,
             Quaternion.identity,
             ~0,
             QueryTriggerInteraction.Ignore);
 
-        for (int i = 0; i < hits.Length; i++)
+        for (int i = 0; i < hitCount; i++)
         {
-            PushableBox box = hits[i].GetComponent<PushableBox>();
-            if (box == null)
+            // TryGetComponent: a failed GetComponent allocates a placeholder in the Editor.
+            if (!OverlapHits[i].TryGetComponent(out PushableBox box))
             {
-                box = hits[i].GetComponentInParent<PushableBox>();
+                box = OverlapHits[i].GetComponentInParent<PushableBox>();
             }
 
             if (box != null)
@@ -436,14 +436,31 @@ public class CloneController : MonoBehaviour, IActorTag
             .SetEase(Ease.OutSine)
             .OnComplete(() => flashTween = null);
 #else
-        if (flashRoutine != null)
-        {
-            StopCoroutine(flashRoutine);
-        }
-
-        flashRoutine = StartCoroutine(FlashRoutine());
+        // Evaluated in LateUpdate rather than a coroutine, so a step flash allocates nothing.
+        flashStartTime = Time.time;
+        SetEmission(stepFlashColor);
 #endif
     }
+
+#if !DOTWEEN
+    private void LateUpdate()
+    {
+        if (flashStartTime < 0f)
+        {
+            return;
+        }
+
+        float t = (Time.time - flashStartTime) / Mathf.Max(0.001f, stepFlashDuration);
+        if (t >= 1f)
+        {
+            flashStartTime = -1f;
+            SetEmission(Color.black);
+            return;
+        }
+
+        SetEmission(Color.Lerp(stepFlashColor, Color.black, t));
+    }
+#endif
 
     private void SetEmission(Color color)
     {
@@ -472,11 +489,7 @@ public class CloneController : MonoBehaviour, IActorTag
             flashTween = null;
         }
 #else
-        if (flashRoutine != null)
-        {
-            StopCoroutine(flashRoutine);
-            flashRoutine = null;
-        }
+        flashStartTime = -1f;
 #endif
 
         SetEmission(Color.black);
@@ -523,22 +536,6 @@ public class CloneController : MonoBehaviour, IActorTag
         }
 
         transform.localScale = target;
-    }
-
-    private IEnumerator FlashRoutine()
-    {
-        float elapsed = 0f;
-
-        while (elapsed < stepFlashDuration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / Mathf.Max(0.001f, stepFlashDuration));
-            SetEmission(Color.Lerp(stepFlashColor, Color.black, t));
-            yield return null;
-        }
-
-        SetEmission(Color.black);
-        flashRoutine = null;
     }
 #endif
 }
