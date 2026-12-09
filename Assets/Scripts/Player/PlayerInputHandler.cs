@@ -23,6 +23,9 @@ namespace TimeClone.Player
         [Header("State")]
         [SerializeField] private bool inputEnabled = true;
 
+        // Pause owns its own block so resuming never re-enables input that gameplay
+        // (turn transition, level completion) is still holding off.
+        private bool inputPaused;
         private Vector2 touchStartPosition;
         private bool isTrackingSwipe;
         private readonly List<RaycastResult> uiRaycastResults = new List<RaycastResult>();
@@ -31,7 +34,7 @@ namespace TimeClone.Player
 
         private void Update()
         {
-            if (!inputEnabled)
+            if (!inputEnabled || inputPaused)
             {
                 return;
             }
@@ -56,6 +59,19 @@ namespace TimeClone.Player
         {
             inputEnabled = enabled;
             if (!enabled)
+            {
+                isTrackingSwipe = false;
+            }
+        }
+
+        /// <summary>
+        /// Blocks or releases move input for the pause menu without changing the gameplay-owned enabled state.
+        /// </summary>
+        /// <param name="paused">True while the pause menu is open.</param>
+        public void SetInputPaused(bool paused)
+        {
+            inputPaused = paused;
+            if (paused)
             {
                 isTrackingSwipe = false;
             }
