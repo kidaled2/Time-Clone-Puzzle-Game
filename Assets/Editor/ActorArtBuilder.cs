@@ -16,10 +16,30 @@ public static class ActorArtBuilder
     private const string HeadMeshPath = "Assets/Models/Player/PlayerHeadWithAntenna.asset";
     private const string CloneBodyMeshPath = "Assets/Models/Player/CloneBodyWithArms.asset";
     private const string CloneMeshPath = "Assets/Models/Player/CloneHologramMerged.asset";
+    private const string PlayerBodySourcePath = "Assets/Models/Player/PlayerBodyWithArms.asset";
+    private const string PlayerBodyPackPath = "Assets/Models/Player/PlayerBodyWithBackPack.asset";
+    private const string PlayerOutlinePackPath = "Assets/Models/Player/PlayerBodyOutlineWithBackPack.asset";
 
     // Head transform under Character_Root (shared by player and clone); offsets below are in Character_Root units.
     private static readonly Vector3 HeadPosition = new Vector3(0f, 0.55f, 0f);
     private static readonly Vector3 HeadScale = new Vector3(0.42f, 0.38f, 0.38f);
+
+    // Body and its dark inverted-hull outline under Character_Root.
+    private static readonly Vector3 BodyPosition = new Vector3(0f, 0.15f, 0f);
+    private static readonly Vector3 BodyScale = new Vector3(0.55f, 0.5f, 0.4f);
+    private static readonly Vector3 OutlineScale = BodyScale * 1.08f;
+
+    // Back power pack (Character_Root units; the body's back face is at z -0.2). A two-tier chamfered shell
+    // gives one panel line, a dark inset plate frames a softly glowing power cell.
+    private static readonly Vector3 PackBaseCenter = new Vector3(0f, 0.155f, -0.215f);
+    private static readonly Vector3 PackBaseSize = new Vector3(0.32f, 0.34f, 0.08f);
+    private static readonly Vector3 PackLidCenter = new Vector3(0f, 0.15f, -0.255f);
+    private static readonly Vector3 PackLidSize = new Vector3(0.25f, 0.27f, 0.06f);
+    private static readonly Vector3 PackPanelCenter = new Vector3(0f, 0.15f, -0.284f);
+    private static readonly Vector3 PackPanelSize = new Vector3(0.16f, 0.2f, 0.012f);
+    private static readonly Vector3 PackCellCenter = new Vector3(0f, 0.15f, -0.29f);
+    private static readonly Vector3 PackCellSize = new Vector3(0.055f, 0.13f, 0.014f);
+    private static readonly Vector3 PackOutlinePad = new Vector3(0.03f, 0.03f, 0.025f);
 
     [MenuItem("Temporal Echo/Art/Build Actor Art")]
     public static void BuildAll()
@@ -71,6 +91,7 @@ public static class ActorArtBuilder
         Transform head = root.transform.Find("Character_Root/Head");
         head.GetComponent<MeshFilter>().sharedMesh = headMesh;
 
+        BuildBackPack(root.transform.Find("Character_Root"), roundedBox, eyeGlow);
         BuildFace(root.transform.Find("Character_Root"), head, roundedBox, eyeMesh, visor, eyeGlow, eyeGlow);
         EnsureSquash(root);
         PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefab);
@@ -153,18 +174,15 @@ public static class ActorArtBuilder
             arrow.GetColor("_BaseColor").linear, arrow.GetColor("_EmissionColor").linear);
         builder.Add(quad, new Vector3(0f, 0.15f, 0.3f), new Vector3(0.37f, 0.25f, 1f), ClonePart.Halo,
             haloTint.linear, Color.black, haloTint.a, true);
+        // Back power pack, same layout as the player's: hologram shell, dark inset plate, glowing cell.
+        builder.Add(roundedBox, PackBaseCenter, PackBaseSize, ClonePart.Hologram);
+        builder.Add(roundedBox, PackLidCenter, PackLidSize, ClonePart.Hologram);
+        builder.Add(roundedBox, PackPanelCenter, PackPanelSize, ClonePart.Solid,
+            socket.GetColor("_BaseColor").linear, Color.black);
+        builder.Add(roundedBox, PackCellCenter, PackCellSize, ClonePart.Glow);
 
         Mesh mesh = builder.ToMesh("CloneHologramMerged");
-        Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(CloneMeshPath);
-        if (existing != null)
-        {
-            EditorUtility.CopySerialized(mesh, existing);
-            Object.DestroyImmediate(mesh);
-            return existing;
-        }
-
-        AssetDatabase.CreateAsset(mesh, CloneMeshPath);
-        return mesh;
+        return StoreMesh(mesh, CloneMeshPath);
     }
 
     private sealed class CloneMeshBuilder
@@ -234,6 +252,106 @@ public static class ActorArtBuilder
             mesh.RecalculateBounds();
             return mesh;
         }
+    }
+
+    /// <summary>
+    /// Back power pack at no extra body cost: the chamfered shell is merged into the body mesh (PlayerBody
+    /// material), its outline hull and the dark inset plate into the Body_Outline mesh (the plate is wound
+    /// inside-out so the front-culled outline shader draws it as a solid dark plate). The glowing cell is the
+    /// only new renderer and shares the eye/antenna glow material.
+    /// </summary>
+    private static void BuildBackPack(Transform characterRoot, Mesh roundedBox, Material glowMaterial)
+    {
+        Transform body = characterRoot.Find("Body");
+        Mesh bodySource = AssetDatabase.LoadAssetAtPath<Mesh>(PlayerBodySourcePath);
+        var bodyParts = new List<MeshPart>
+        {
+            new MeshPart(bodySource, BodyPosition, BodyScale, false),
+            new MeshPart(roundedBox, PackBaseCenter, PackBaseSize, false),
+            new MeshPart(roundedBox, PackLidCenter, PackLidSize, false)
+        };
+        body.GetComponent<MeshFilter>().sharedMesh = BakeLocal(bodyParts, BodyPosition, BodyScale, "PlayerBodyWithBackPack", PlayerBodyPackPath);
+
+        Transform outline = characterRoot.Find("Body_Outline");
+        var outlineParts = new List<MeshPart>
+        {
+            new MeshPart(roundedBox, BodyPosition, OutlineScale, false),
+            new MeshPart(roundedBox, PackBaseCenter + new Vector3(0f, 0f, -0.005f), PackBaseSize + PackOutlinePad, false),
+            new MeshPart(roundedBox, PackPanelCenter, PackPanelSize, true)
+        };
+        outline.GetComponent<MeshFilter>().sharedMesh = BakeLocal(outlineParts, BodyPosition, OutlineScale, "PlayerBodyOutlineWithBackPack", PlayerOutlinePackPath);
+
+        Transform cell = GetOrCreate(characterRoot, "Back_Cell", roundedBox, glowMaterial);
+        cell.localPosition = PackCellCenter;
+        cell.localRotation = Quaternion.identity;
+        cell.localScale = PackCellSize;
+        var cellRenderer = cell.GetComponent<MeshRenderer>();
+        cellRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        cellRenderer.receiveShadows = false;
+        cellRenderer.lightProbeUsage = LightProbeUsage.Off;
+        cellRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+    }
+
+    private struct MeshPart
+    {
+        public Mesh Source;
+        public Vector3 Center;
+        public Vector3 Size;
+        public bool InsideOut;
+
+        public MeshPart(Mesh source, Vector3 center, Vector3 size, bool insideOut)
+        {
+            Source = source;
+            Center = center;
+            Size = size;
+            InsideOut = insideOut;
+        }
+    }
+
+    /// <summary>Bakes Character_Root-space parts into the local space of a child at (position, scale).</summary>
+    private static Mesh BakeLocal(List<MeshPart> parts, Vector3 position, Vector3 scale, string name, string path)
+    {
+        Matrix4x4 toLocal = Matrix4x4.TRS(position, Quaternion.identity, scale).inverse;
+        var vertices = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var triangles = new List<int>();
+        foreach (MeshPart part in parts)
+        {
+            Matrix4x4 matrix = toLocal * Matrix4x4.TRS(part.Center, Quaternion.identity, part.Size);
+            Matrix4x4 normalMatrix = matrix.inverse.transpose;
+            int offset = vertices.Count;
+            Vector3[] sourceVertices = part.Source.vertices;
+            Vector3[] sourceNormals = part.Source.normals;
+            Vector2[] sourceUvs = part.Source.uv;
+            for (int i = 0; i < sourceVertices.Length; i++)
+            {
+                vertices.Add(matrix.MultiplyPoint3x4(sourceVertices[i]));
+                Vector3 normal = normalMatrix.MultiplyVector(sourceNormals[i]).normalized;
+                normals.Add(part.InsideOut ? -normal : normal);
+                uvs.Add(sourceUvs.Length == sourceVertices.Length ? sourceUvs[i] : Vector2.zero);
+            }
+
+            for (int sub = 0; sub < part.Source.subMeshCount; sub++)
+            {
+                int[] indices = part.Source.GetTriangles(sub);
+                for (int i = 0; i < indices.Length; i += 3)
+                {
+                    triangles.Add(offset + indices[i]);
+                    triangles.Add(offset + (part.InsideOut ? indices[i + 2] : indices[i + 1]));
+                    triangles.Add(offset + (part.InsideOut ? indices[i + 1] : indices[i + 2]));
+                }
+            }
+        }
+
+        var mesh = new Mesh { name = name };
+        mesh.SetVertices(vertices);
+        mesh.SetNormals(normals);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateBounds();
+
+        return StoreMesh(mesh, path);
     }
 
     /// <summary>Visor plate, two eyes on it and the antenna tip, all parented to the head so they bob with it.</summary>
@@ -319,16 +437,33 @@ public static class ActorArtBuilder
         mesh.CombineMeshes(combine, true, true);
         mesh.RecalculateBounds();
 
-        Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(HeadMeshPath);
-        if (existing != null)
+        return StoreMesh(mesh, HeadMeshPath);
+    }
+
+    /// <summary>
+    /// Writes a generated mesh into its asset, keeping the asset's GUID. CopySerialized alone leaves the GPU
+    /// buffers of an already loaded mesh stale until the editor restarts, so the data is set again to re-upload.
+    /// </summary>
+    private static Mesh StoreMesh(Mesh mesh, string path)
+    {
+        Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (existing == null)
         {
-            EditorUtility.CopySerialized(mesh, existing);
-            Object.DestroyImmediate(mesh);
-            return existing;
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
         }
 
-        AssetDatabase.CreateAsset(mesh, HeadMeshPath);
-        return mesh;
+        EditorUtility.CopySerialized(mesh, existing);
+        Object.DestroyImmediate(mesh);
+        existing.SetVertices(existing.vertices);
+        for (int sub = 0; sub < existing.subMeshCount; sub++)
+        {
+            existing.SetTriangles(existing.GetTriangles(sub), sub, false);
+        }
+
+        existing.RecalculateBounds();
+        EditorUtility.SetDirty(existing);
+        return existing;
     }
 
     private static void EnsureSquash(GameObject root)
