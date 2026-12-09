@@ -2,10 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
+/// <summary>
+/// Additive ribbon trail behind a moving actor. The four strips (glow, core and two streaks) share one
+/// dynamic mesh and renderer, so a moving actor costs one draw call.
+/// </summary>
 [DisallowMultipleComponent]
 public class PlayerMovementTrailController : MonoBehaviour
 {
     private const int MaxPoints = 48;
+    private const int RibbonCount = 4;
     [Header("Movement Trail")]
     [SerializeField, Min(0.02f)] private float ribbonLifetime = 0.3f;
     [SerializeField, Min(0.01f)] private float ribbonWidth = 0.4f;
@@ -16,6 +21,12 @@ public class PlayerMovementTrailController : MonoBehaviour
     private readonly List<Vector3> points = new List<Vector3>(MaxPoints);
     private readonly List<float> pointTimes = new List<float>(MaxPoints);
     private Ribbon[] ribbons;
+    private Mesh trailMesh;
+    private MeshRenderer trailRenderer;
+    private readonly Vector3[] vertices = new Vector3[RibbonCount * MaxPoints * 2];
+    private readonly Color[] colors = new Color[RibbonCount * MaxPoints * 2];
+    private readonly Vector2[] uvs = new Vector2[RibbonCount * MaxPoints * 2];
+    private readonly int[] triangles = new int[RibbonCount * (MaxPoints - 1) * 6];
     private Material ribbonMaterial;
     private Camera viewCamera;
     private Vector3 lastPosition;
@@ -24,17 +35,11 @@ public class PlayerMovementTrailController : MonoBehaviour
 
     private sealed class Ribbon
     {
-        public Mesh Mesh;
-        public MeshRenderer Renderer;
         public float Lifetime;
         public float Width;
         public Vector2 Offset;
         public float Whiteness;
         public float Opacity;
-        public readonly Vector3[] Vertices = new Vector3[MaxPoints * 2];
-        public readonly Color[] Colors = new Color[MaxPoints * 2];
-        public readonly Vector2[] UVs = new Vector2[MaxPoints * 2];
-        public readonly int[] Triangles = new int[(MaxPoints - 1) * 6];
     }
 
     private void Awake()
@@ -54,14 +59,27 @@ public class PlayerMovementTrailController : MonoBehaviour
 
         viewCamera = Camera.main;
         ribbonMaterial = new Material(shader);
-        var root = new GameObject("MovementTrailFX");
+        var root = new GameObject("MovementTrailFX", typeof(MeshFilter), typeof(MeshRenderer));
         root.transform.SetParent(transform, false);
+        trailMesh = new Mesh { name = "MovementTrail" };
+        trailMesh.MarkDynamic();
+        root.GetComponent<MeshFilter>().sharedMesh = trailMesh;
+        trailRenderer = root.GetComponent<MeshRenderer>();
+        trailRenderer.sharedMaterial = ribbonMaterial;
+        trailRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        trailRenderer.receiveShadows = false;
+        trailRenderer.lightProbeUsage = LightProbeUsage.Off;
+        trailRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        trailRenderer.enabled = false;
+
+        // Blending is additive, so strip order does not change the look. The glow, the longest-lived strip
+        // in the pure actor colour, is written last.
         ribbons = new[]
         {
-            CreateRibbon(root.transform, "FlowGlow", 1f, 1f, Vector2.zero, 0f, 0.65f),
-            CreateRibbon(root.transform, "FlowCore", 0.85f, 0.25f, new Vector2(0f, 0.01f), 0.15f, 1f),
-            CreateRibbon(root.transform, "FlowUpperStreak", 0.72f, 0.15f, new Vector2(0.09f, 0.14f), 0f, 0.8f),
-            CreateRibbon(root.transform, "FlowLowerStreak", 0.62f, 0.1f, new Vector2(-0.11f, -0.08f), 0f, 0.8f)
+            CreateRibbon(0.85f, 0.25f, new Vector2(0f, 0.01f), 0.15f, 1f),
+            CreateRibbon(0.72f, 0.15f, new Vector2(0.09f, 0.14f), 0f, 0.8f),
+            CreateRibbon(0.62f, 0.1f, new Vector2(-0.11f, -0.08f), 0f, 0.8f),
+            CreateRibbon(1f, 1f, Vector2.zero, 0f, 0.65f)
         };
 
         Transform body = transform.Find("Character_Root/Body");
@@ -71,25 +89,10 @@ public class PlayerMovementTrailController : MonoBehaviour
         }
     }
 
-    private Ribbon CreateRibbon(Transform parent, string ribbonName, float lifetime, float width,
-        Vector2 offset, float whiteness, float opacity)
+    private Ribbon CreateRibbon(float lifetime, float width, Vector2 offset, float whiteness, float opacity)
     {
-        var ribbonObject = new GameObject(ribbonName, typeof(MeshFilter), typeof(MeshRenderer));
-        ribbonObject.transform.SetParent(parent, false);
-        var mesh = new Mesh { name = ribbonName };
-        mesh.MarkDynamic();
-        ribbonObject.GetComponent<MeshFilter>().sharedMesh = mesh;
-        MeshRenderer renderer = ribbonObject.GetComponent<MeshRenderer>();
-        renderer.sharedMaterial = ribbonMaterial;
-        renderer.shadowCastingMode = ShadowCastingMode.Off;
-        renderer.receiveShadows = false;
-        renderer.lightProbeUsage = LightProbeUsage.Off;
-        renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
-        renderer.enabled = false;
         return new Ribbon
         {
-            Mesh = mesh,
-            Renderer = renderer,
             Lifetime = ribbonLifetime * lifetime,
             Width = ribbonWidth * width,
             Offset = offset,
@@ -149,10 +152,7 @@ public class PlayerMovementTrailController : MonoBehaviour
             viewCamera = Camera.main;
         }
 
-        foreach (Ribbon ribbon in ribbons)
-        {
-            BuildRibbon(ribbon);
-        }
+        BuildTrail();
 
         wasMoving = moving;
         lastPosition = current;
@@ -170,7 +170,33 @@ public class PlayerMovementTrailController : MonoBehaviour
         pointTimes.Add(Time.time);
     }
 
-    private void BuildRibbon(Ribbon ribbon)
+    private void BuildTrail()
+    {
+        int vertexCount = 0;
+        int indexCount = 0;
+        if (viewCamera != null)
+        {
+            Matrix4x4 toLocal = trailRenderer.transform.worldToLocalMatrix;
+            for (int r = 0; r < ribbons.Length; r++)
+            {
+                AppendRibbon(ribbons[r], toLocal, ref vertexCount, ref indexCount);
+            }
+        }
+
+        trailRenderer.enabled = indexCount > 0;
+        trailMesh.Clear();
+        if (indexCount == 0)
+        {
+            return;
+        }
+
+        trailMesh.SetVertices(vertices, 0, vertexCount);
+        trailMesh.SetColors(colors, 0, vertexCount);
+        trailMesh.SetUVs(0, uvs, 0, vertexCount);
+        trailMesh.SetTriangles(triangles, 0, indexCount, 0);
+    }
+
+    private void AppendRibbon(Ribbon ribbon, Matrix4x4 toLocal, ref int vertexCount, ref int indexCount)
     {
         int first = 0;
         while (first < points.Count && Time.time - pointTimes[first] >= ribbon.Lifetime)
@@ -179,13 +205,12 @@ public class PlayerMovementTrailController : MonoBehaviour
         }
 
         int count = points.Count - first;
-        ribbon.Renderer.enabled = count >= 2 && viewCamera != null;
-        if (!ribbon.Renderer.enabled)
+        if (count < 2)
         {
             return;
         }
 
-        Matrix4x4 toLocal = ribbon.Renderer.transform.worldToLocalMatrix;
+        int baseVertex = vertexCount;
         for (int i = 0; i < count; i++)
         {
             int index = first + i;
@@ -195,33 +220,29 @@ public class PlayerMovementTrailController : MonoBehaviour
             Vector3 center = points[index] + Vector3.up * (ribbonHeight + ribbon.Offset.y) + side * ribbon.Offset.x;
             float freshness = Mathf.Clamp01(1f - (Time.time - pointTimes[index]) / ribbon.Lifetime);
             float halfWidth = ribbon.Width * freshness * 0.5f;
-            ribbon.Vertices[i * 2] = toLocal.MultiplyPoint3x4(center - right * halfWidth);
-            ribbon.Vertices[i * 2 + 1] = toLocal.MultiplyPoint3x4(center + right * halfWidth);
+            int v = baseVertex + i * 2;
+            vertices[v] = toLocal.MultiplyPoint3x4(center - right * halfWidth);
+            vertices[v + 1] = toLocal.MultiplyPoint3x4(center + right * halfWidth);
             Color color = Color.Lerp(trailColor, Color.white, ribbon.Whiteness);
             color.a = ribbon.Opacity * freshness;
-            ribbon.Colors[i * 2] = color;
-            ribbon.Colors[i * 2 + 1] = color;
-            ribbon.UVs[i * 2] = new Vector2(freshness, 0f);
-            ribbon.UVs[i * 2 + 1] = new Vector2(freshness, 1f);
+            colors[v] = color;
+            colors[v + 1] = color;
+            uvs[v] = new Vector2(freshness, 0f);
+            uvs[v + 1] = new Vector2(freshness, 1f);
         }
 
         for (int i = 0; i < count - 1; i++)
         {
-            int vertex = i * 2;
-            int triangle = i * 6;
-            ribbon.Triangles[triangle] = vertex;
-            ribbon.Triangles[triangle + 1] = vertex + 1;
-            ribbon.Triangles[triangle + 2] = vertex + 2;
-            ribbon.Triangles[triangle + 3] = vertex + 2;
-            ribbon.Triangles[triangle + 4] = vertex + 1;
-            ribbon.Triangles[triangle + 5] = vertex + 3;
+            int vertex = baseVertex + i * 2;
+            triangles[indexCount++] = vertex;
+            triangles[indexCount++] = vertex + 1;
+            triangles[indexCount++] = vertex + 2;
+            triangles[indexCount++] = vertex + 2;
+            triangles[indexCount++] = vertex + 1;
+            triangles[indexCount++] = vertex + 3;
         }
 
-        ribbon.Mesh.Clear();
-        ribbon.Mesh.SetVertices(ribbon.Vertices, 0, count * 2);
-        ribbon.Mesh.SetColors(ribbon.Colors, 0, count * 2);
-        ribbon.Mesh.SetUVs(0, ribbon.UVs, 0, count * 2);
-        ribbon.Mesh.SetTriangles(ribbon.Triangles, 0, (count - 1) * 6, 0);
+        vertexCount += count * 2;
     }
 
     public void SetColor(Color color)
@@ -235,18 +256,10 @@ public class PlayerMovementTrailController : MonoBehaviour
         wasMoving = false;
         points.Clear();
         pointTimes.Clear();
-        if (ribbons == null)
+        if (trailRenderer != null)
         {
-            return;
-        }
-
-        foreach (Ribbon ribbon in ribbons)
-        {
-            if (ribbon.Renderer != null)
-            {
-                ribbon.Renderer.enabled = false;
-                ribbon.Mesh.Clear();
-            }
+            trailRenderer.enabled = false;
+            trailMesh.Clear();
         }
     }
 
@@ -257,12 +270,9 @@ public class PlayerMovementTrailController : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (ribbons != null)
+        if (trailMesh != null)
         {
-            foreach (Ribbon ribbon in ribbons)
-            {
-                Destroy(ribbon.Mesh);
-            }
+            Destroy(trailMesh);
         }
 
         Destroy(ribbonMaterial);

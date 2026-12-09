@@ -14,6 +14,8 @@ public static class ActorArtBuilder
     private const string RoundedBoxPath = "Assets/Models/Player/PlayerRoundedBox.asset";
     private const string EyeMeshPath = "Assets/Models/Player/EyeLowPoly.asset";
     private const string HeadMeshPath = "Assets/Models/Player/PlayerHeadWithAntenna.asset";
+    private const string CloneBodyMeshPath = "Assets/Models/Player/CloneBodyWithArms.asset";
+    private const string CloneMeshPath = "Assets/Models/Player/CloneHologramMerged.asset";
 
     // Head transform under Character_Root (shared by player and clone); offsets below are in Character_Root units.
     private static readonly Vector3 HeadPosition = new Vector3(0f, 0.55f, 0f);
@@ -37,15 +39,23 @@ public static class ActorArtBuilder
         EditorUtility.SetDirty(eyeGlow);
 
         Shader hologram = Shader.Find("TimeClone/CloneHologram");
-        foreach (string path in new[] { "Assets/Materials/Clones/CloneMaterial_1.mat", "Assets/Materials/Clones/CloneMaterial_2.mat" })
+        for (int slot = 1; slot <= 2; slot++)
         {
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            var material = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Materials/Clones/CloneMaterial_{slot}.mat");
+            var rim = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Materials/Clones/CloneRim_{slot}.mat");
             Color color = material.GetColor("_BaseColor");
             material.shader = hologram;
             material.shaderKeywords = new string[0];
             color.a = 0.4f;
             material.SetColor("_BaseColor", color);
             material.SetColor("_EmissionColor", Color.black);
+            // Eyes and antenna tip are part of the merged clone mesh and glow in the slot's rim colour:
+            // the old transparent Lit rim look, alpha * (lit base + emission).
+            Color rimBase = rim.GetColor("_BaseColor");
+            Color rimGlow = rim.GetColor("_EmissionColor") + rimBase * 0.8f;
+            rimGlow.a = 1f;
+            material.SetColor("_GlowColor", rimGlow);
+            material.SetFloat("_GlowAlpha", rimBase.a);
             material.renderQueue = -1;
             EditorUtility.SetDirty(material);
         }
@@ -67,33 +77,43 @@ public static class ActorArtBuilder
         PrefabUtility.UnloadPrefabContents(root);
     }
 
+    /// <summary>
+    /// The clone is one merged mesh on Character_Root/Body (hologram shell, glowing eyes and antenna tip, the
+    /// chest indicator and its halo), drawn by CloneHologram in two draws. Separate parts cost ~12 batches
+    /// per clone; see Logs/VisualPass/T3.
+    /// </summary>
     private static void BuildClone(Mesh roundedBox, Mesh eyeMesh, Mesh headMesh)
     {
         GameObject root = PrefabUtility.LoadPrefabContents(ClonePrefab);
         Transform characterRoot = root.transform.Find("Character_Root");
-        Transform head = characterRoot.Find("Head");
-        head.GetComponent<MeshFilter>().sharedMesh = headMesh;
 
-        // Materials here are placeholders: CloneController.Initialize assigns the slot's body and rim materials.
-        Material body = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Clones/CloneMaterial_1.mat");
-        Material rim = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Clones/CloneRim_1.mat");
-        List<MeshRenderer> glow = BuildFace(characterRoot, head, roundedBox, eyeMesh, body, rim, rim);
-
-        // The hologram shader's fresnel replaces the separate rim shell.
-        Transform rimShell = characterRoot.Find("Body_Rim");
-        if (rimShell != null)
+        foreach (string part in new[] { "Head", "Body_Rim", "Eye_Left", "Eye_Right", "FaceDirection", "IndicatorSocket", "IndicatorHalo" })
         {
-            Object.DestroyImmediate(rimShell.gameObject);
+            Transform child = characterRoot.Find(part);
+            if (child != null)
+            {
+                Object.DestroyImmediate(child.gameObject);
+            }
         }
+
+        // The material here is a placeholder: CloneController.Initialize assigns the slot's body material.
+        Material body = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Clones/CloneMaterial_1.mat");
+        Transform bodyTransform = characterRoot.Find("Body");
+        bodyTransform.localPosition = Vector3.zero;
+        bodyTransform.localRotation = Quaternion.identity;
+        bodyTransform.localScale = Vector3.one;
+        bodyTransform.GetComponent<MeshFilter>().sharedMesh = BuildCloneMesh(roundedBox, eyeMesh, headMesh);
+        var bodyRenderer = bodyTransform.GetComponent<MeshRenderer>();
+        bodyRenderer.sharedMaterial = body;
+        bodyRenderer.receiveShadows = false;
+        bodyRenderer.lightProbeUsage = LightProbeUsage.Off;
+        bodyRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
 
         var controller = root.GetComponent<CloneController>();
         var serialized = new SerializedObject(controller);
-        SetArray(serialized.FindProperty("additionalBodyRenderers"), new Object[]
-        {
-            head.GetComponent<MeshRenderer>(),
-            head.Find("Visor").GetComponent<MeshRenderer>()
-        });
-        SetArray(serialized.FindProperty("glowRenderers"), glow.ToArray());
+        serialized.FindProperty("visualRenderer").objectReferenceValue = bodyRenderer;
+        SetArray(serialized.FindProperty("additionalBodyRenderers"), new Object[0]);
+        SetArray(serialized.FindProperty("glowRenderers"), new Object[0]);
         serialized.FindProperty("rimRenderer").objectReferenceValue = null;
         serialized.ApplyModifiedPropertiesWithoutUndo();
 
@@ -105,6 +125,115 @@ public static class ActorArtBuilder
         EnsureSquash(root);
         PrefabUtility.SaveAsPrefabAsset(root, ClonePrefab);
         PrefabUtility.UnloadPrefabContents(root);
+    }
+
+    private enum ClonePart { Hologram = 0, Glow = 1, Solid = 2, Halo = 3 }
+
+    /// <summary>Bakes every clone part into Character_Root space with its CloneHologram shading mode.</summary>
+    private static Mesh BuildCloneMesh(Mesh roundedBox, Mesh eyeMesh, Mesh headMesh)
+    {
+        Mesh bodyMesh = AssetDatabase.LoadAssetAtPath<Mesh>(CloneBodyMeshPath);
+        Mesh quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+        Material arrow = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Player/FaceDirectionEmissive.mat");
+        Material socket = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Player/PlayerEyes.mat");
+        Material halo = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Player/PlayerIndicatorHalo.mat");
+        Color haloTint = halo.GetColor("_Tint");
+
+        var builder = new CloneMeshBuilder();
+        builder.Add(bodyMesh, new Vector3(0f, 0.15f, 0f), new Vector3(0.55f, 0.5f, 0.4f), ClonePart.Hologram);
+        builder.Add(headMesh, HeadPosition, HeadScale, ClonePart.Hologram);
+        builder.Add(roundedBox, new Vector3(0f, 0.575f, 0.178f), new Vector3(0.35f, 0.2f, 0.05f), ClonePart.Hologram);
+        builder.Add(eyeMesh, new Vector3(-0.075f, 0.58f, 0.205f), new Vector3(0.085f, 0.06f, 0.02f), ClonePart.Glow);
+        builder.Add(eyeMesh, new Vector3(0.075f, 0.58f, 0.205f), new Vector3(0.085f, 0.06f, 0.02f), ClonePart.Glow);
+        builder.Add(eyeMesh, new Vector3(0f, 0.875f, 0f), new Vector3(0.065f, 0.065f, 0.065f), ClonePart.Glow);
+        // Chest indicator, same layout and materials as the player's.
+        builder.Add(roundedBox, new Vector3(0f, 0.15f, 0.232f), new Vector3(0.225f, 0.13f, 0.08f), ClonePart.Solid,
+            socket.GetColor("_BaseColor").linear, Color.black);
+        builder.Add(roundedBox, new Vector3(0f, 0.15f, 0.274f), new Vector3(0.17f, 0.075f, 0.045f), ClonePart.Solid,
+            arrow.GetColor("_BaseColor").linear, arrow.GetColor("_EmissionColor").linear);
+        builder.Add(quad, new Vector3(0f, 0.15f, 0.3f), new Vector3(0.37f, 0.25f, 1f), ClonePart.Halo,
+            haloTint.linear, Color.black, haloTint.a, true);
+
+        Mesh mesh = builder.ToMesh("CloneHologramMerged");
+        Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(CloneMeshPath);
+        if (existing != null)
+        {
+            EditorUtility.CopySerialized(mesh, existing);
+            Object.DestroyImmediate(mesh);
+            return existing;
+        }
+
+        AssetDatabase.CreateAsset(mesh, CloneMeshPath);
+        return mesh;
+    }
+
+    private sealed class CloneMeshBuilder
+    {
+        private readonly List<Vector3> vertices = new List<Vector3>();
+        private readonly List<Vector3> normals = new List<Vector3>();
+        private readonly List<Color> colors = new List<Color>();
+        private readonly List<Vector2> uvs = new List<Vector2>();
+        private readonly List<Vector2> partData = new List<Vector2>();
+        private readonly List<Vector3> emission = new List<Vector3>();
+        private readonly List<int> triangles = new List<int>();
+
+        public void Add(Mesh source, Vector3 center, Vector3 size, ClonePart part)
+        {
+            Add(source, center, size, part, Color.white, Color.black, 1f, false);
+        }
+
+        public void Add(Mesh source, Vector3 center, Vector3 size, ClonePart part, Color albedo, Color emissive,
+            float strength = 1f, bool doubleSided = false)
+        {
+            Matrix4x4 matrix = Matrix4x4.TRS(center, Quaternion.identity, size);
+            Matrix4x4 normalMatrix = matrix.inverse.transpose;
+            int offset = vertices.Count;
+            Vector3[] sourceVertices = source.vertices;
+            Vector3[] sourceNormals = source.normals;
+            Vector2[] sourceUvs = source.uv;
+
+            for (int i = 0; i < sourceVertices.Length; i++)
+            {
+                vertices.Add(matrix.MultiplyPoint3x4(sourceVertices[i]));
+                normals.Add(normalMatrix.MultiplyVector(sourceNormals[i]).normalized);
+                colors.Add(albedo);
+                uvs.Add(sourceUvs.Length == sourceVertices.Length ? sourceUvs[i] : Vector2.zero);
+                partData.Add(new Vector2((float)part, strength));
+                emission.Add(new Vector3(emissive.r, emissive.g, emissive.b));
+            }
+
+            for (int sub = 0; sub < source.subMeshCount; sub++)
+            {
+                int[] indices = source.GetTriangles(sub);
+                for (int i = 0; i < indices.Length; i += 3)
+                {
+                    triangles.Add(offset + indices[i]);
+                    triangles.Add(offset + indices[i + 1]);
+                    triangles.Add(offset + indices[i + 2]);
+                    if (doubleSided)
+                    {
+                        triangles.Add(offset + indices[i]);
+                        triangles.Add(offset + indices[i + 2]);
+                        triangles.Add(offset + indices[i + 1]);
+                    }
+                }
+            }
+        }
+
+        public Mesh ToMesh(string name)
+        {
+            var mesh = new Mesh { name = name };
+            mesh.indexFormat = vertices.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetColors(colors);
+            mesh.SetUVs(0, uvs);
+            mesh.SetUVs(1, partData);
+            mesh.SetUVs(2, emission);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
     }
 
     /// <summary>Visor plate, two eyes on it and the antenna tip, all parented to the head so they bob with it.</summary>
