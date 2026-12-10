@@ -11,6 +11,15 @@ namespace TimeClone.UI
         [SerializeField] private MainMenuManager menuManager;
         [SerializeField] private TextMeshProUGUI bestTimeLabel;
 
+        public int LevelSceneIndex => levelSceneIndex;
+
+        /// <summary>Sets the build index for a button generated at runtime (before its Start runs).</summary>
+        public void Configure(int sceneIndex)
+        {
+            levelSceneIndex = sceneIndex;
+            RefreshBestTimeLabel();
+        }
+
         private void Start()
         {
             if (menuManager == null)

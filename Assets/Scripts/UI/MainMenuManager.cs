@@ -14,10 +14,31 @@ namespace TimeClone.UI
         [SerializeField] private GameObject levelSelectPanel;
         [SerializeField] private GameObject creditsPanel;
         [SerializeField] private float creditsDuration = 3f;
+        [SerializeField] private LevelSelectPager levelSelectPager;
 
         public const string TutorialSceneName = "Level_Tutorial";
 
         public static bool enteredViaLevelSelect = false;
+
+        /// <summary>Number of the last Level_N scene loaded this session; level select opens on its page.</summary>
+        public static int LastPlayedLevel { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void TrackLastPlayedLevel()
+        {
+            LastPlayedLevel = 0;
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            int level;
+            if (LevelSelectPager.TryParseLevel(scene.name, LevelSelectPager.LevelScenePrefix, out level))
+            {
+                LastPlayedLevel = level;
+            }
+        }
 
         private CanvasGroup creditsCanvasGroup;
         private Coroutine creditsCoroutine;
@@ -72,6 +93,16 @@ namespace TimeClone.UI
             ShowPanel(levelSelectPanel, true);
             ShowPanel(creditsPanel, false);
             ResetCreditsVisuals();
+            ShowLevelSelectPageFor(LastPlayedLevel);
+        }
+
+        /// <summary>Switches the level select grid to the page that holds the given level number.</summary>
+        public void ShowLevelSelectPageFor(int level)
+        {
+            if (levelSelectPager != null)
+            {
+                levelSelectPager.ShowPageForLevel(level);
+            }
         }
 
         public void OnLevelButtonPressed(int levelIndex)
