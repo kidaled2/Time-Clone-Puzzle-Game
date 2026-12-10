@@ -46,6 +46,19 @@ public class LevelResetManager : MonoBehaviour
     [Header("Timer")]
     [SerializeField] private TurnTimer turnTimer;
     [SerializeField] private TurnTimerUI turnTimerUI;
+    [Tooltip("Failure card shown when the timer runs out, before the level restarts.")]
+    [SerializeField] private TimeUpBanner timeUpBanner;
+    [SerializeField, Min(0f)] private float timeUpRestartDelay = 1.8f;
+
+    /// <summary>
+    /// True from level start until the player's first move: the timer is frozen so the player can plan.
+    /// Only the first turn has this phase; later turns keep the timer running.
+    /// </summary>
+    public bool IsPlanning => waitingForFirstMove
+        && currentTurn == 1
+        && !isResetting
+        && !isLevelComplete
+        && (turnTimer == null || !turnTimer.IsRunning);
 
     private int currentTurn = 1;
     private readonly List<List<MovementFrame>> allRecordings = new List<List<MovementFrame>>();
@@ -298,6 +311,30 @@ public class LevelResetManager : MonoBehaviour
             player.StopAllPlayerCoroutines();
         }
 
+        if (timeUpBanner == null)
+        {
+            timeUpBanner = FindFirstObjectByType<TimeUpBanner>(FindObjectsInactive.Include);
+        }
+
+        if (timeUpBanner != null)
+        {
+            timeUpBanner.Show();
+            StartCoroutine(RestartAfterTimeUp());
+            return;
+        }
+
+        RestartLevel();
+    }
+
+    private IEnumerator RestartAfterTimeUp()
+    {
+        // Scaled time, so pausing on the failure card holds the restart.
+        yield return new WaitForSeconds(timeUpRestartDelay);
+        RestartLevel();
+    }
+
+    private static void RestartLevel()
+    {
         Scene activeScene = SceneManager.GetActiveScene();
         if (activeScene.buildIndex >= 0)
         {
