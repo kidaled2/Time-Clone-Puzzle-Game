@@ -120,6 +120,8 @@ public static class HudArtBuilder
         }
 
         BuildCompleteBanner(canvas, frame, fill);
+        BuildPlanningCard(canvas, safeArea, frame, fill);
+        BuildTimeUpBanner(canvas, frame, fill);
         StylePauseMenu(canvas.Find("PauseMenuPanel"), frame, fill);
         // Opens as a popup just below the pause card instead of covering the quit button.
         StyleAudioPanel(canvas.Find("PauseMenuPanel/PauseMenuCard/AudioSettingsPanel"), frame, fill, pip, new Vector2(0f, -340f));
@@ -403,6 +405,200 @@ public static class HudArtBuilder
         serialized.FindProperty("timeLabel").objectReferenceValue = time;
         serialized.FindProperty("newBestBadge").objectReferenceValue = best.gameObject;
         serialized.ApplyModifiedPropertiesWithoutUndo();
+
+        root.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// Adds only the planning card and the time-up banner to every level scene, without restyling the rest
+    /// of the HUD (so other serialized HUD values stay untouched).
+    /// </summary>
+    [MenuItem("Temporal Echo/Art/Build Planning And Time-Up UI (All Levels)")]
+    public static void BuildPlanningAndTimeUpAll()
+    {
+        Sprite frame = AssetDatabase.LoadAssetAtPath<Sprite>(FramePath);
+        Sprite fill = AssetDatabase.LoadAssetAtPath<Sprite>(FillPath);
+        foreach (string name in LevelScenes)
+        {
+            string path = "Assets/Scenes/" + name + ".unity";
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            var scene = EditorSceneManager.OpenScene(path);
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name != "GameCanvas")
+                {
+                    continue;
+                }
+
+                Transform safeArea = root.transform.Find("SafeArea");
+                if (safeArea != null)
+                {
+                    BuildPlanningCard(root.transform, (RectTransform)safeArea, frame, fill);
+                }
+
+                BuildTimeUpBanner(root.transform, frame, fill);
+                Transform pause = root.transform.Find("PauseMenuPanel");
+                if (pause != null)
+                {
+                    pause.SetAsLastSibling();
+                }
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+    }
+
+    /// <summary>
+    /// Planning-phase card under the top bar: the timer waits for the first move. PlanningPhaseUI fades it
+    /// and swaps the timer label to PLAN while the level is in that phase.
+    /// </summary>
+    private static void BuildPlanningCard(Transform canvas, RectTransform safeArea, Sprite frame, Sprite fill)
+    {
+        Transform existing = safeArea.Find("PlanningCard");
+        RectTransform card = existing != null
+            ? (RectTransform)existing
+            : new GameObject("PlanningCard", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+        card.SetParent(safeArea, false);
+        Place(card, new Vector2(0.5f, 1f), new Vector2(0f, -32f - TopBarHeight - 24f), new Vector2(560f, 116f));
+        card.pivot = new Vector2(0.5f, 1f);
+        card.localScale = Vector3.one;
+        card.GetComponent<Image>().raycastTarget = false;
+        StylePanel(card, frame, fill, Cyan, 0.8f);
+        card.GetComponent<Image>().color = new Color(Navy.r, Navy.g, Navy.b, 0.9f);
+
+        var group = card.GetComponent<CanvasGroup>();
+        if (group == null)
+        {
+            group = card.gameObject.AddComponent<CanvasGroup>();
+        }
+
+        group.alpha = 0f;
+        group.interactable = false;
+        group.blocksRaycasts = false;
+
+        TextMeshProUGUI title = EnsureText(card, "Title", "PLANNING PHASE", 30f, Cyan);
+        var titleRect = (RectTransform)title.transform;
+        titleRect.anchorMin = new Vector2(0f, 1f);
+        titleRect.anchorMax = new Vector2(1f, 1f);
+        titleRect.pivot = new Vector2(0.5f, 1f);
+        titleRect.anchoredPosition = new Vector2(0f, -18f);
+        titleRect.sizeDelta = new Vector2(-40f, 40f);
+        title.fontStyle = FontStyles.Bold;
+        title.characterSpacing = 10f;
+        title.alignment = TextAlignmentOptions.Center;
+
+        TextMeshProUGUI body = EnsureText(card, "Body", "Timer starts with your first move", 26f, TextWhite);
+        var bodyRect = (RectTransform)body.transform;
+        bodyRect.anchorMin = new Vector2(0f, 0f);
+        bodyRect.anchorMax = new Vector2(1f, 0f);
+        bodyRect.pivot = new Vector2(0.5f, 0f);
+        bodyRect.anchoredPosition = new Vector2(0f, 18f);
+        bodyRect.sizeDelta = new Vector2(-40f, 38f);
+        body.characterSpacing = 2f;
+        body.alignment = TextAlignmentOptions.Center;
+
+        var ui = card.GetComponent<PlanningPhaseUI>();
+        if (ui == null)
+        {
+            ui = card.gameObject.AddComponent<PlanningPhaseUI>();
+        }
+
+        Transform timerPanel = safeArea.Find("TimerPanel");
+        var serialized = new SerializedObject(ui);
+        serialized.FindProperty("levelResetManager").objectReferenceValue =
+            Object.FindFirstObjectByType<LevelResetManager>(FindObjectsInactive.Include);
+        serialized.FindProperty("cardGroup").objectReferenceValue = group;
+        serialized.FindProperty("timerLabel").objectReferenceValue =
+            timerPanel != null ? timerPanel.Find("TimerLabel")?.GetComponent<TextMeshProUGUI>() : null;
+        serialized.FindProperty("timerText").objectReferenceValue =
+            timerPanel != null ? timerPanel.Find("TimerText")?.GetComponent<TextMeshProUGUI>() : null;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    /// <summary>Full-screen "time's up" failure card; LevelResetManager shows it before restarting.</summary>
+    private static void BuildTimeUpBanner(Transform canvas, Sprite frame, Sprite fill)
+    {
+        Color failRed = new Color(1f, 0.3f, 0.3f, 1f);
+        Transform existing = canvas.Find("TimeUpPanel");
+        RectTransform root = existing != null
+            ? (RectTransform)existing
+            : new GameObject("TimeUpPanel", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+        root.SetParent(canvas, false);
+        Stretch(root);
+        var backdrop = root.GetComponent<Image>();
+        backdrop.sprite = null;
+        backdrop.color = new Color(0.01f, 0.01f, 0.04f, 0.6f);
+        // Blocks taps on the board and HUD while the level restarts.
+        backdrop.raycastTarget = true;
+
+        var group = root.GetComponent<CanvasGroup>();
+        if (group == null)
+        {
+            group = root.gameObject.AddComponent<CanvasGroup>();
+        }
+
+        group.alpha = 0f;
+        group.interactable = false;
+        group.blocksRaycasts = true;
+
+        Transform cardTransform = root.Find("Card");
+        RectTransform card = cardTransform != null
+            ? (RectTransform)cardTransform
+            : new GameObject("Card", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+        card.SetParent(root, false);
+        card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f);
+        card.pivot = new Vector2(0.5f, 0.5f);
+        card.anchoredPosition = Vector2.zero;
+        card.sizeDelta = new Vector2(700f, 200f);
+        card.GetComponent<Image>().raycastTarget = false;
+        StylePanel(card, frame, fill, failRed, 0.8f);
+        card.GetComponent<Image>().color = new Color(Navy.r, Navy.g, Navy.b, 0.95f);
+
+        TextMeshProUGUI title = EnsureText(card, "Title", "TIME'S UP", 60f, new Color(1f, 0.78f, 0.78f, 1f));
+        var titleRect = (RectTransform)title.transform;
+        titleRect.anchorMin = new Vector2(0f, 1f);
+        titleRect.anchorMax = new Vector2(1f, 1f);
+        titleRect.pivot = new Vector2(0.5f, 1f);
+        titleRect.anchoredPosition = new Vector2(0f, -30f);
+        titleRect.sizeDelta = new Vector2(-40f, 76f);
+        title.fontStyle = FontStyles.Bold;
+        title.characterSpacing = 10f;
+        title.alignment = TextAlignmentOptions.Center;
+
+        TextMeshProUGUI body = EnsureText(card, "Body", "LEVEL FAILED - RESTARTING", 28f, failRed);
+        var bodyRect = (RectTransform)body.transform;
+        bodyRect.anchorMin = new Vector2(0f, 0f);
+        bodyRect.anchorMax = new Vector2(1f, 0f);
+        bodyRect.pivot = new Vector2(0.5f, 0f);
+        bodyRect.anchoredPosition = new Vector2(0f, 34f);
+        bodyRect.sizeDelta = new Vector2(-40f, 44f);
+        body.fontStyle = FontStyles.Bold;
+        body.characterSpacing = 6f;
+        body.alignment = TextAlignmentOptions.Center;
+
+        var banner = root.GetComponent<TimeUpBanner>();
+        if (banner == null)
+        {
+            banner = root.gameObject.AddComponent<TimeUpBanner>();
+        }
+
+        var serialized = new SerializedObject(banner);
+        serialized.FindProperty("canvasGroup").objectReferenceValue = group;
+        serialized.FindProperty("card").objectReferenceValue = card;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+
+        var manager = Object.FindFirstObjectByType<LevelResetManager>(FindObjectsInactive.Include);
+        if (manager != null)
+        {
+            var managerSerialized = new SerializedObject(manager);
+            managerSerialized.FindProperty("timeUpBanner").objectReferenceValue = banner;
+            managerSerialized.ApplyModifiedPropertiesWithoutUndo();
+        }
 
         root.gameObject.SetActive(false);
     }
