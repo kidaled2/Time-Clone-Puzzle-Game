@@ -1,13 +1,22 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class PushableBox : MonoBehaviour
 {
+    // Every enabled box, so a collapsing tile can find the box on its cell without a physics query.
+    private static readonly List<PushableBox> ActiveBoxes = new List<PushableBox>(8);
+
     [Header("Settings")]
     [SerializeField] private float moveSpeed = 8f;
     [SerializeField] private LayerMask wallLayerMask;
     [SerializeField] private Vector3 obstacleCheckHalfExtents = new Vector3(0.35f, 0.5f, 0.35f);
     [SerializeField] private float obstacleCheckVerticalOffset = 0.3f;
+
+    [Header("Fall")]
+    [Tooltip("Seconds the box takes to sink into a collapsed tile's hole before it leaves play.")]
+    [SerializeField, Min(0.01f)] private float fallDuration = 0.3f;
+    [SerializeField] private float fallDistance = 1f;
 
     [Header("Audio")]
     [SerializeField] private AudioSource audioSource;
@@ -15,12 +24,27 @@ public class PushableBox : MonoBehaviour
     [SerializeField, Min(0f)] private float pushVolume = 1f;
 
     private Vector3 originPosition;
+    private Vector3 originScale;
+    private Vector3 logicalPosition;
     private bool isMoving;
+    private bool hasFallen;
     private Coroutine moveRoutine;
+    private Coroutine fallRoutine;
     private int lastPushClipIndex = -1;
+    private Collider[] colliders;
+    private Renderer[] renderers;
 
     public float TopSurfaceY => transform.position.y + 0.5f;
     public float StandingY => transform.position.y + 1.0f;
+
+    /// <summary>True once the box fell into a collapsed tile; it is out of play until the next turn reset.</summary>
+    public bool HasFallen => hasFallen;
+
+    /// <summary>
+    /// Grid position the box occupies logically: the push target from the moment a push is accepted,
+    /// so a box sliding onto a tile counts as on it for the whole slide (deterministic under replay).
+    /// </summary>
+    public Vector3 LogicalPosition => logicalPosition;
 
     private void Awake()
     {
@@ -31,11 +55,49 @@ public class PushableBox : MonoBehaviour
             Mathf.Round(position.z));
 
         originPosition = transform.position;
+        originScale = transform.localScale;
+        logicalPosition = originPosition;
+        // Only parts enabled at spawn are toggled, so a reset never switches on something authored off.
+        colliders = System.Array.FindAll(GetComponentsInChildren<Collider>(true), c => c.enabled);
+        renderers = System.Array.FindAll(GetComponentsInChildren<Renderer>(true), r => r.enabled);
         TryAssignWallLayerIfUnset();
 
         if (audioSource == null)
         {
             audioSource = GetComponent<AudioSource>();
+        }
+    }
+
+    private void OnEnable()
+    {
+        if (!ActiveBoxes.Contains(this))
+        {
+            ActiveBoxes.Add(this);
+        }
+    }
+
+    private void OnDisable()
+    {
+        ActiveBoxes.Remove(this);
+    }
+
+    /// <summary>
+    /// Drops every in-play box whose logical cell is (x, z) on the ground floor into the hole below it.
+    /// Called by <see cref="CollapsingTile"/> at the moment it collapses.
+    /// </summary>
+    public static void DropBoxesAt(int x, int z, float groundFloorMaxY)
+    {
+        for (int i = 0; i < ActiveBoxes.Count; i++)
+        {
+            PushableBox box = ActiveBoxes[i];
+            Vector3 logical = box.logicalPosition;
+            if (!box.hasFallen
+                && logical.y < groundFloorMaxY
+                && Mathf.RoundToInt(logical.x) == x
+                && Mathf.RoundToInt(logical.z) == z)
+            {
+                box.FallIntoHole();
+            }
         }
     }
 
@@ -45,7 +107,7 @@ public class PushableBox : MonoBehaviour
     /// </summary>
     public bool TryPush(Vector3 worldDirection)
     {
-        if (isMoving)
+        if (isMoving || hasFallen)
         {
             return false;
         }
@@ -55,7 +117,9 @@ public class PushableBox : MonoBehaviour
             transform.position.y,
             Mathf.Round(transform.position.z + worldDirection.z));
 
-        if (IsBlocked(targetPosition))
+        // A collapsed tile is a hole: the box cannot be pushed onto it (also checked logically, independent of
+        // whether the tile's blocker collider was enabled earlier in this frame).
+        if (CollapsingTile.IsHoleAt(targetPosition) || IsBlocked(targetPosition))
         {
             return false;
         }
@@ -64,6 +128,8 @@ public class PushableBox : MonoBehaviour
         {
             StopCoroutine(moveRoutine);
         }
+
+        logicalPosition = targetPosition;
 
         if (VFXManager.Instance != null)
         {
@@ -86,9 +152,94 @@ public class PushableBox : MonoBehaviour
             moveRoutine = null;
         }
 
+        if (fallRoutine != null)
+        {
+            StopCoroutine(fallRoutine);
+            fallRoutine = null;
+        }
+
         isMoving = false;
+        hasFallen = false;
         StopPushAudio();
         transform.position = originPosition;
+        transform.localScale = originScale;
+        logicalPosition = originPosition;
+        SetInPlay(true);
+    }
+
+    private void FallIntoHole()
+    {
+        if (moveRoutine != null)
+        {
+            StopCoroutine(moveRoutine);
+            moveRoutine = null;
+        }
+
+        isMoving = false;
+        hasFallen = true;
+
+        // Out of play at once: no collider, so it neither blocks nor can be pushed or walked on.
+        SetColliders(false);
+        fallRoutine = StartCoroutine(FallRoutine());
+    }
+
+    private IEnumerator FallRoutine()
+    {
+        Vector3 start = transform.position;
+        Vector3 end = new Vector3(logicalPosition.x, logicalPosition.y - fallDistance, logicalPosition.z);
+        float elapsed = 0f;
+
+        while (elapsed < fallDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / fallDuration);
+            float eased = t * t;
+            transform.position = Vector3.LerpUnclamped(start, end, eased);
+            transform.localScale = originScale * (1f - 0.25f * eased);
+            yield return null;
+        }
+
+        transform.position = end;
+        SetRenderers(false);
+        fallRoutine = null;
+    }
+
+    private void SetInPlay(bool inPlay)
+    {
+        SetColliders(inPlay);
+        SetRenderers(inPlay);
+    }
+
+    private void SetColliders(bool enabled)
+    {
+        if (colliders == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            if (colliders[i] != null)
+            {
+                colliders[i].enabled = enabled;
+            }
+        }
+    }
+
+    private void SetRenderers(bool enabled)
+    {
+        if (renderers == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] != null)
+            {
+                renderers[i].enabled = enabled;
+            }
+        }
     }
 
     private IEnumerator MoveRoutine(Vector3 targetPosition)

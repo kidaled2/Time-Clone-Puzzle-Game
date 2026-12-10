@@ -21,7 +21,7 @@ Yeni mekanik **çöken karo**: Üzerinde aktör kalmayan karo kısa bir süre so
 - **Boşluğa adım:** Çöken karo, Wall katmanında bir engelleyici açar (kapalı `SlidingDoor` ile aynı yöntem **[kod]**). Ölüm ya da düşme yoktur.
   - Oyuncu: Adım reddedilir, çarpma animasyonu ve `OnMoveBlocked` çalışır. `OnMoveConfirmed` tetiklenmediği için adım kayda da girmez **[kod]** (`MovementRecorder` yalnız `OnMoveConfirmed` dinler).
   - Klon: Adım atlanır, `MarkStepBlocked` ile engelli durum gösterilir. Sonraki kayıtlı adımlar yalnız klonun bulunduğu hücreden bir adım uzaktaysa atılır (`IsOneStepAway`) **[kod]**. Bu yüzden boşluğa takılan klon pratikte turun geri kalanında yerinde bekler. İki kare atlamaz ve boşluktan geçmez.
-- **Kutu [niyet]:** Kutu karoyu çatlatmaz. Çatlamış bir karonun üstündeyken düşmesini erteler; kutu itilip ayrılınca sayım yeniden başlar. Mevcut kodda kutu boşluğa itilemez, çünkü `PushableBox.IsBlocked` Wall katmanına bakar **[kod]** ve iten aktör çarpma görür. "Kutuyla köprü" (kutunun boşluğa inip yürünebilir zemin olması) bu bölümde yok; Bölüm 14 için açık soru.
+- **Kutu [kod]:** Kutu karoyu çatlatmaz ve çatlamış karoyu tutmaz; sayımı yalnızca aktörler (oyuncu/klon) durdurur. Karo çöktüğünde mantıksal hücresi o karo olan kutu (itilişi kabul edilmiş ve hâlâ kayan kutu dahil) ≤0,3 sn içinde boşluğa düşer ve tur sonuna kadar oyundan çıkar (çarpıştırıcısı kapanır, itilemez, engellemez); boşluk boşluk olarak kalır. Çökme anında veya sonrasında kutu çökmüş karoya itilemez (`CollapsingTile.IsHoleAt` + `PushableBox.IsBlocked`), iten aktör çarpma görür. Tur başında kutu başlangıç yerine, görünür ve etkin olarak döner. "Kutuyla köprü" (kutunun boşluğa inip yürünebilir zemin olması) bu bölümde yok; Bölüm 14 için açık soru.
 - **Reset [niyet]:** Her tur başında `ResetAndStartNextTurn` içinde plakalar, kapılar ve kutularla birlikte bütün karolar sağlam hâle döner. Geri sayımlar ve doluluk listesi silinir, engelleyici kapanır. Zamanlayıcı dolunca sahne zaten yeniden yüklenir.
 - **Kat:** Yalnız zemin katında (y = 0,5). Üst katta ya da rampada çöken karo yok.
 
@@ -118,7 +118,7 @@ Adım aralığı Δ ≈ 0,24 sn (1 kare + 0,22). t = 0, 1. turda ilk kabul edile
 4. `CloneBlockedByHoleWaits`: Oyuncu önden koşar, klon (0,-2)'de kalır (`IsBlocked`), plaka bırakılmış ve kapı kapalı kalır. 6 sn boyunca klon (0,-1) ya da ötesinde görülmez.
 5. `TileFallsOnlyAfterLastActorLeaves`: Oyuncu ve klon aynı karoda; klon ayrılır, karo düşmez; oyuncu ayrılınca 1 sn sonra düşer.
 6. `TurnResetRestoresTiles`: Çökmüş karolar CLONE sonrası sağlam; engelleyici kapalı, sayım yok. Reset sırasındaki ışınlanma/yok etme yeni bir sayım başlatmaz.
-7. `BoxCannotBePushedIntoHole` (+ çatlak karo üstündeki kutu düşmeyi erteler).
+7. `BoxCannotBePushedIntoHole` (+ çatlak karo üstündeki kutu karoyla birlikte düşer; bkz. `CollapsingTileTests`).
 8. `PauseFreezesCountdown`.
 9. `LevelThirteen` tam çözüm (klavye + dokunmatik), menü girişi, 12 → 13 geçişi, "kapıyı bekle" denemesinde oyuncunun (0,-2)'de kalması.
 

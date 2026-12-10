@@ -7,6 +7,8 @@ using UnityEngine;
 /// path a closed <see cref="SlidingDoor"/> uses), so the player bumps and a replaying clone waits.
 /// Occupancy is logical: it follows accepted grid steps (player and clones report the same events), not
 /// physics triggers, so a clone replay reproduces the player's recorded result. Every turn reset restores it.
+/// Boxes never crack a tile and never hold one up: a box whose logical cell is the tile when it collapses
+/// falls into the hole and leaves play for the rest of the turn; the hole stays a hole.
 /// </summary>
 public class CollapsingTile : MonoBehaviour
 {
@@ -27,17 +29,13 @@ public class CollapsingTile : MonoBehaviour
 
     // Every enabled tile, so actors can report steps without a scene search. Iterated, never allocated per step.
     private static readonly List<CollapsingTile> ActiveTiles = new List<CollapsingTile>(16);
-    private static readonly Collider[] BoxHits = new Collider[8];
-    private static readonly Vector3 BoxCheckHalfExtents = new Vector3(0.3f, 0.3f, 0.3f);
     private const float GroundFloorMaxY = 1.2f;
-    private const float BoxCheckY = 0.5f;
 
     private readonly List<int> occupants = new List<int>(4);
     private Vector2Int cell;
     private TileState state = TileState.Intact;
     private float countdownStartTime = -1f;
     private float collapseTime = -1f;
-    private int wallLayerMask;
 
     /// <summary>Current logical state.</summary>
     public TileState State => state;
@@ -82,7 +80,6 @@ public class CollapsingTile : MonoBehaviour
         cell = new Vector2Int(Mathf.RoundToInt(position.x), Mathf.RoundToInt(position.z));
 
         int wallLayer = LayerMask.NameToLayer("Wall");
-        wallLayerMask = wallLayer >= 0 ? 1 << wallLayer : 0;
 
         if (holeBlocker == null)
         {
@@ -118,13 +115,6 @@ public class CollapsingTile : MonoBehaviour
     {
         if (state != TileState.Cracked || occupants.Count > 0 || countdownStartTime < 0f)
         {
-            return;
-        }
-
-        // A box resting on a cracked tile holds it up; the countdown restarts once the box is pushed off.
-        if (HasBoxOnTile())
-        {
-            countdownStartTime = Time.time;
             return;
         }
 
@@ -245,6 +235,10 @@ public class CollapsingTile : MonoBehaviour
         countdownStartTime = -1f;
         collapseTime = Time.time;
         ApplyBlocker();
+
+        // A box on the tile (or already sliding onto it) falls with it. A push accepted after this point
+        // is refused by IsHoleAt, so the outcome depends only on the order of collapse and push acceptance.
+        PushableBox.DropBoxesAt(cell.x, cell.y, GroundFloorMaxY);
     }
 
     private void ApplyBlocker()
@@ -253,31 +247,5 @@ public class CollapsingTile : MonoBehaviour
         {
             holeBlocker.enabled = state == TileState.Collapsed;
         }
-    }
-
-    private bool HasBoxOnTile()
-    {
-        if (wallLayerMask == 0)
-        {
-            return false;
-        }
-
-        int hitCount = Physics.OverlapBoxNonAlloc(
-            new Vector3(cell.x, BoxCheckY, cell.y),
-            BoxCheckHalfExtents,
-            BoxHits,
-            Quaternion.identity,
-            wallLayerMask,
-            QueryTriggerInteraction.Ignore);
-
-        for (int i = 0; i < hitCount; i++)
-        {
-            if (BoxHits[i].TryGetComponent(out PushableBox _))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

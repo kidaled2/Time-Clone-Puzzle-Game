@@ -124,25 +124,85 @@ namespace TemporalEcho.Tests
         }
 
         [UnityTest]
-        public IEnumerator BoxOnCrackedTileHoldsItAndDoesNotCrackIntactTiles()
+        public IEnumerator BoxOnCrackedTileFallsWithItAndDoesNotCrackIntactTiles()
         {
             yield return Load();
             GameObject idleBox = CreateBox(new Vector3(0f, 0.5f, 1f));
             yield return Move(Key.W, 3);
             AssertCell(player, 0, 0);
-            GameObject holdingBox = CreateBox(new Vector3(0f, 0.5f, -1f));
+            GameObject fallingBox = CreateBox(new Vector3(0f, 0.5f, -1f));
 
-            yield return new WaitForSeconds(1.6f);
-            Assert.That(State(0, -1), Is.EqualTo("Cracked"), "A box on a cracked tile keeps it up.");
+            // The box no longer holds the tile up: it collapses on the normal ~1 s grace.
+            yield return new WaitForSeconds(1.3f);
+            Assert.That(State(0, -1), Is.EqualTo("Collapsed"), "A box does not keep a cracked tile up.");
             Assert.That(State(0, 1), Is.EqualTo("Intact"), "A box does not crack a tile.");
+            Assert.That(BoxFallen(fallingBox), Is.True, "The box falls with the tile.");
+            Assert.That(fallingBox.GetComponent<Collider>().enabled, Is.False, "A fallen box leaves play.");
+            Assert.That(BoxFallen(idleBox), Is.False);
 
-            holdingBox.transform.position = new Vector3(-3f, 0.5f, -3f);
-            yield return new WaitForSeconds(0.6f);
-            Assert.That(State(0, -1), Is.EqualTo("Cracked"), "The countdown restarts when the box leaves.");
-            yield return new WaitForSeconds(0.7f);
-            Assert.That(State(0, -1), Is.EqualTo("Collapsed"));
+            yield return new WaitForSeconds(0.4f);
+            Assert.That(fallingBox.transform.position.y, Is.LessThan(0f), "The box sank into the hole.");
+            Assert.That(Blocker(0, -1).enabled, Is.True, "The hole stays a hole; the box is no bridge.");
+            Assert.That(TryPush(fallingBox, Vector3.back), Is.False, "A fallen box cannot be pushed.");
+            yield return Move(Key.S);
+            AssertCell(player, 0, 0);
             Object.Destroy(idleBox);
-            Object.Destroy(holdingBox);
+            Object.Destroy(fallingBox);
+        }
+
+        [UnityTest]
+        public IEnumerator PushAcceptedBeforeCollapseFallsAndPushAfterCollapseIsRefused()
+        {
+            yield return Load();
+            yield return Move(Key.W, 3);
+            AssertCell(player, 0, 0);
+            GameObject lateBox = CreateBox(new Vector3(0f, 0.5f, -2f));
+            MonoBehaviour tile = Tile(0, -1);
+
+            // Accept the push in the last moments of the countdown: the box is still sliding (1/8 s) when the
+            // tile collapses, but its logical cell is already the tile, so it falls with it.
+            while (State(0, -1) == "Cracked" && Remaining(tile) > 0.06f)
+            {
+                yield return null;
+            }
+
+            Assert.That(State(0, -1), Is.EqualTo("Cracked"));
+            Assert.That(TryPush(lateBox, Vector3.forward), Is.True, "The tile is still standing, so the push is accepted.");
+            float end = Time.time + 0.5f;
+            while (State(0, -1) != "Collapsed" && Time.time < end)
+            {
+                yield return null;
+            }
+
+            Assert.That(State(0, -1), Is.EqualTo("Collapsed"));
+            Assert.That(BoxFallen(lateBox), Is.True, "A box that arrived before the collapse falls with the tile.");
+
+            // A push onto the tile in or after the frame it collapsed is refused: the box stays put.
+            GameObject tooLateBox = CreateBox(new Vector3(0f, 0.5f, -2f));
+            Assert.That(TryPush(tooLateBox, Vector3.forward), Is.False, "A box cannot be pushed into a collapsed tile.");
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(BoxFallen(tooLateBox), Is.False);
+            Assert.That(tooLateBox.transform.position.z, Is.EqualTo(-2f).Within(0.01f));
+            Object.Destroy(lateBox);
+            Object.Destroy(tooLateBox);
+        }
+
+        [UnityTest]
+        public IEnumerator FallenBoxIsRestoredAtTurnStart()
+        {
+            yield return Load();
+            yield return Move(Key.W, 3);
+            GameObject box = CreateBox(new Vector3(0f, 0.5f, -1f));
+            yield return new WaitForSeconds(1.7f);
+            Assert.That(BoxFallen(box), Is.True);
+
+            yield return StartCloneTurn();
+            Assert.That(BoxFallen(box), Is.False, "Turn start puts the box back in play.");
+            Assert.That(box.GetComponent<Collider>().enabled, Is.True);
+            Assert.That(Vector3.Distance(box.transform.position, new Vector3(0f, 0.5f, -1f)), Is.LessThan(0.01f));
+            Assert.That(box.transform.localScale, Is.EqualTo(Vector3.one));
+            Assert.That(State(0, -1), Is.EqualTo("Intact"), "The tile under the restored box is intact again.");
+            Object.Destroy(box);
         }
 
         [UnityTest]
@@ -185,6 +245,28 @@ namespace TemporalEcho.Tests
         {
             MonoBehaviour tile = Tile(x, z);
             return tile.GetType().GetProperty("State").GetValue(tile).ToString();
+        }
+
+        private static float Remaining(MonoBehaviour tile)
+        {
+            return (float)tile.GetType().GetProperty("CountdownRemaining").GetValue(tile);
+        }
+
+        private static MonoBehaviour BoxComponent(GameObject box)
+        {
+            return box.GetComponents<MonoBehaviour>().First(b => b.GetType().Name == "PushableBox");
+        }
+
+        private static bool BoxFallen(GameObject box)
+        {
+            MonoBehaviour component = BoxComponent(box);
+            return (bool)component.GetType().GetProperty("HasFallen").GetValue(component);
+        }
+
+        private static bool TryPush(GameObject box, Vector3 direction)
+        {
+            MonoBehaviour component = BoxComponent(box);
+            return (bool)component.GetType().GetMethod("TryPush").Invoke(component, new object[] { direction });
         }
 
         private static Collider Blocker(int x, int z)
