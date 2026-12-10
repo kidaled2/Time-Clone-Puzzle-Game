@@ -2,6 +2,8 @@
 
 Bu not, [tasarım incelemesindeki](GAME_DESIGN_REVIEW.md) P1 "Klon sırası ve ilerleyişi" işini karşılar. Her klonun ayağının altında şekli farklı ince bir halka olur. Halka aynı anda klonun kimliğini ve oynatma durumunu gösterir. HUD'da klon simgeleri aynı şekilleri kullanır ve küçük bir REC noktası eklenir. Numara kullanılmaz, turkuaz ve mor klon renkleri korunur. Plaka ve kapıların renkleri ve şekilleri değişmez.
 
+> **Güncelleme (10 Aralık 2026):** Kullanıcı isteğiyle HUD klon sayacı T5 öncesi haline döndü: "CLONES" yazısı ve cyan elmas simgeler; şekilli simgeler, sıradaki-klon halesi ve REC noktası kaldırıldı (`CloneIconAtlas`, `HUD_CloneIcons.png` silindi). Aşağıdaki HUD/REC maddeleri artık geçerli değil; zemin halkaları aynen duruyor.
+
 Etiketler: **[kod]** = `main` (f679aac) üzerinde kodda doğrulandı. **[tasarım]** = önerilen davranış, henüz kodda yok.
 
 ## Doğrulanmış çalışma zamanı gerçekleri
