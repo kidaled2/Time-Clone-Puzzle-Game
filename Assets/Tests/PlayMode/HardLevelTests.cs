@@ -83,6 +83,7 @@ namespace TemporalEcho.Tests
                 var menu = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
                     .First(b => b.GetType().Name == "MainMenuManager");
                 menu.SendMessage("OnLevelSelectPressed");
+                menu.SendMessage("ShowLevelSelectPageFor", level);
                 yield return null;
                 var button = GameObject.Find("LevelButton_" + level).GetComponent<Button>();
                 Assert.That(button.interactable, Is.True);
