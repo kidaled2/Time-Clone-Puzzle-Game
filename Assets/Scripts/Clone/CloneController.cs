@@ -253,10 +253,28 @@ public class CloneController : MonoBehaviour, IActorTag
                 continue;
             }
 
+            // Same teleporter rule as the player: the recorded target is the pad, the twin is resolved here.
+            Vector3 finalPosition = target;
+            if (box == null)
+            {
+                TeleportResult teleport = TeleporterPad.Resolve(target, out Vector3 destination);
+                if (teleport == TeleportResult.Blocked)
+                {
+                    MarkStepBlocked(isoDirection);
+                    continue;
+                }
+
+                if (teleport == TeleportResult.Teleport)
+                {
+                    finalPosition = destination;
+                }
+            }
+
             lastStepBlocked = false;
             isStepping = true;
-            CollapsingTile.NotifyActorStep(this, transform.position, target);
-            TimedSwitch.NotifyActorStep(this, transform.position, target);
+            CollapsingTile.NotifyActorStep(this, transform.position, finalPosition);
+            TimedSwitch.NotifyActorStep(this, transform.position, finalPosition);
+            TeleporterPad.NotifyActorStep(this, transform.position, finalPosition);
 
             PlayStepFlash();
             if (squashStretch != null)
@@ -286,6 +304,22 @@ public class CloneController : MonoBehaviour, IActorTag
             }
 
             transform.position = target;
+            if (finalPosition != target)
+            {
+                transform.position = finalPosition;
+                Physics.SyncTransforms();
+                movementTrail.ClearTrail();
+                if (squashStretch != null)
+                {
+                    squashStretch.PlayAppear();
+                }
+
+                if (VFXManager.Instance != null)
+                {
+                    VFXManager.Instance.PlayTeleport(finalPosition);
+                }
+            }
+
             isStepping = false;
         }
 

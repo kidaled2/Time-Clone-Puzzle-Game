@@ -42,6 +42,8 @@ public class PlayerMovementTrailController : MonoBehaviour
         public float Opacity;
     }
 
+    private float settleUntil;
+
     private void Awake()
     {
         foreach (TrailRenderer oldTrail in GetComponentsInChildren<TrailRenderer>(true))
@@ -109,6 +111,14 @@ public class PlayerMovementTrailController : MonoBehaviour
     private void LateUpdate()
     {
         Vector3 current = transform.position;
+        if (Time.time < settleUntil)
+        {
+            // After a clear (teleport), an interpolated rigidbody can still report poses between the old and
+            // new cell for a physics step or two; skip them so no streak is drawn across the jump.
+            lastPosition = current;
+            return;
+        }
+
         if ((current - lastPosition).sqrMagnitude > teleportClearDistance * teleportClearDistance)
         {
             ClearTrail();
@@ -252,6 +262,7 @@ public class PlayerMovementTrailController : MonoBehaviour
 
     public void ClearTrail()
     {
+        settleUntil = Time.time + Time.fixedDeltaTime * 2f;
         lastPosition = transform.position;
         wasMoving = false;
         points.Clear();

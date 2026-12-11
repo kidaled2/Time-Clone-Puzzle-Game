@@ -264,6 +264,7 @@ public class LevelResetManager : MonoBehaviour
         }
 
         TimedSwitch.ResetAll();
+        TeleporterPad.ResetAll();
 
         currentTurn++;
 

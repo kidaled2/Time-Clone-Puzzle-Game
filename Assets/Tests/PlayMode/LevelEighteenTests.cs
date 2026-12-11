@@ -169,7 +169,7 @@ namespace TemporalEcho.Tests
             yield return Move(Key.S);
             AssertCell(player, -3, 2);
             yield return Move(Key.S);
-            yield return TimedSwitchTestUtil.WaitForScene("Level_18", "MainMenu");
+            yield return TimedSwitchTestUtil.WaitForScene("Level_18", "Level_19");
         }
     }
 }

@@ -91,6 +91,12 @@ public class VFXManager : MonoBehaviour
         PlayEffect(vfxPressurePlateActivate, position, Quaternion.identity, tint);
     }
 
+    /// <summary>Teleport arrival: the pooled spawn ring tinted with the teleporter violet.</summary>
+    public void PlayTeleport(Vector3 position)
+    {
+        PlayEffect(vfxCloneSpawn, position, Quaternion.identity, TeleporterPad.Violet);
+    }
+
     public void PlayDoorOpen(Vector3 position)
     {
         PlayEffect(vfxDoorOpen, position, Quaternion.identity, null);
