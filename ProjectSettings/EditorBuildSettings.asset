@@ -80,6 +80,15 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Level_23.unity
     guid: 155310eb21b68ee40b33274b2b1329ba
+  - enabled: 1
+    path: Assets/Scenes/Level_24.unity
+    guid: b3c4a37371346b34683e95b4a8d4835e
+  - enabled: 1
+    path: Assets/Scenes/Level_25.unity
+    guid: a3529f404f79a7c4d90d3152ad4e1d66
+  - enabled: 1
+    path: Assets/Scenes/Level_26.unity
+    guid: e618173acb835034b97b0307480393ff
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0
