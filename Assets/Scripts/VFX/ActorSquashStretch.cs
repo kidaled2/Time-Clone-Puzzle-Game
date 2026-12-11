@@ -19,6 +19,11 @@ public class ActorSquashStretch : MonoBehaviour
     private Vector3 restScale = Vector3.one;
     private float stepStartTime = -1f;
     private float stepDuration;
+    private float appearStartTime = -1f;
+
+    /// <summary>Seconds of the teleport arrival pulse (scale 0.6 to 1).</summary>
+    public const float AppearDuration = 0.15f;
+    private const float AppearStartScale = 0.6f;
     private float breathePhase;
 
     private void Awake()
@@ -40,10 +45,17 @@ public class ActorSquashStretch : MonoBehaviour
     private void OnDisable()
     {
         stepStartTime = -1f;
+        appearStartTime = -1f;
         if (visualRoot != null)
         {
             visualRoot.localScale = restScale;
         }
+    }
+
+    /// <summary>Plays the teleport arrival: the visual grows from 0.6 to full size over 0.15 s. Input is not locked.</summary>
+    public void PlayAppear()
+    {
+        appearStartTime = Time.time;
     }
 
     /// <summary>Plays one step's stretch-then-squash over the step duration (seconds).</summary>
@@ -74,8 +86,22 @@ public class ActorSquashStretch : MonoBehaviour
             stretch = Mathf.Sin(Time.time * breatheSpeed + breathePhase) * breatheAmount;
         }
 
+        float appear = 1f;
+        if (appearStartTime >= 0f)
+        {
+            float t = (Time.time - appearStartTime) / AppearDuration;
+            if (t >= 1f)
+            {
+                appearStartTime = -1f;
+            }
+            else
+            {
+                appear = Mathf.Lerp(AppearStartScale, 1f, 1f - (1f - t) * (1f - t));
+            }
+        }
+
         float y = 1f + stretch;
         float xz = 1f / Mathf.Sqrt(y);
-        visualRoot.localScale = new Vector3(restScale.x * xz, restScale.y * y, restScale.z * xz);
+        visualRoot.localScale = new Vector3(restScale.x * xz, restScale.y * y, restScale.z * xz) * appear;
     }
 }

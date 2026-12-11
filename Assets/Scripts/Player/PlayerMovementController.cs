@@ -271,10 +271,30 @@ namespace TimeClone.Player
                 StopCoroutine(moveRoutine);
             }
 
-            CollapsingTile.NotifyActorStep(this, currentPosition, targetPosition);
-            TimedSwitch.NotifyActorStep(this, currentPosition, targetPosition);
+            // A step onto a teleporter pad ends on its twin; a busy twin refuses the step like a closed door.
+            Vector3 finalPosition = targetPosition;
+            if (box == null)
+            {
+                TeleportResult teleport = TeleporterPad.Resolve(targetPosition, out Vector3 destination);
+                if (teleport == TeleportResult.Blocked)
+                {
+                    TryPlayBlockedBump(worldDirection);
+                    return;
+                }
+
+                if (teleport == TeleportResult.Teleport)
+                {
+                    finalPosition = destination;
+                }
+            }
+
+            CollapsingTile.NotifyActorStep(this, currentPosition, finalPosition);
+            TimedSwitch.NotifyActorStep(this, currentPosition, finalPosition);
+            TeleporterPad.NotifyActorStep(this, currentPosition, finalPosition);
+
+            // The recording keeps the pad cell; a replaying clone resolves the twin itself.
             OnMoveConfirmed?.Invoke(inputDirection, targetPosition);
-            StartMovement(targetPosition, worldDirection);
+            StartMovement(targetPosition, worldDirection, finalPosition);
         }
 
         /// <summary>
@@ -321,7 +341,7 @@ namespace TimeClone.Player
         }
 
 
-        private void StartMovement(Vector3 targetPosition, Vector3 worldDirection)
+        private void StartMovement(Vector3 targetPosition, Vector3 worldDirection, Vector3 finalPosition)
         {
             if (movementSpeed <= 0f || gridStepDistance <= 0f)
             {
@@ -368,11 +388,11 @@ namespace TimeClone.Player
 
             StartRotationTween(targetRotation);
 #else
-            moveRoutine = StartCoroutine(MoveRoutine(targetPosition, worldDirection));
+            moveRoutine = StartCoroutine(MoveRoutine(targetPosition, worldDirection, finalPosition));
 #endif
         }
 
-        private IEnumerator MoveRoutine(Vector3 targetPosition, Vector3 worldDirection)
+        private IEnumerator MoveRoutine(Vector3 targetPosition, Vector3 worldDirection, Vector3 finalPosition)
         {
             Quaternion targetRotation = Quaternion.LookRotation(worldDirection, Vector3.up);
             FaceDirection(worldDirection);
@@ -394,7 +414,15 @@ namespace TimeClone.Player
                 yield return null;
             }
 
-            MoveToPosition(targetPosition);
+            if (finalPosition != targetPosition)
+            {
+                SnapTo(finalPosition);
+            }
+            else
+            {
+                MoveToPosition(targetPosition);
+            }
+
             if (visualTransform != null)
             {
                 visualTransform.rotation = targetRotation;
@@ -402,6 +430,38 @@ namespace TimeClone.Player
 
             isMoving = false;
             moveRoutine = null;
+        }
+
+        /// <summary>
+        /// Places the player on a teleport destination at the end of the step without stopping its routines:
+        /// rigidbody and transform together (a pending MovePosition is redirected too), synced physics, no trail
+        /// streak, and a short appear pulse on the visual.
+        /// </summary>
+        private void SnapTo(Vector3 position)
+        {
+            if (rb != null)
+            {
+                rb.position = position;
+                rb.MovePosition(position);
+            }
+
+            transform.position = position;
+            Physics.SyncTransforms();
+
+            if (TryGetComponent(out PlayerMovementTrailController movementTrail))
+            {
+                movementTrail.ClearTrail();
+            }
+
+            if (TryGetComponent(out ActorSquashStretch squashStretch))
+            {
+                squashStretch.PlayAppear();
+            }
+
+            if (VFXManager.Instance != null)
+            {
+                VFXManager.Instance.PlayTeleport(position);
+            }
         }
 
 #if DOTWEEN

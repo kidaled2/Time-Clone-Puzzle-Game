@@ -23,6 +23,10 @@ public class PushableBox : MonoBehaviour
     [SerializeField] private AudioClip[] pushClips;
     [SerializeField, Min(0f)] private float pushVolume = 1f;
 
+    [Header("Teleport")]
+    [Tooltip("Seconds the box takes to appear on the twin pad after sliding onto a teleporter pad.")]
+    [SerializeField, Min(0.01f)] private float appearDuration = 0.15f;
+
     private Vector3 originPosition;
     private Vector3 originScale;
     private Vector3 logicalPosition;
@@ -134,6 +138,13 @@ public class PushableBox : MonoBehaviour
             return false;
         }
 
+        // A box resting on a teleporter pad is locked there for the rest of the turn.
+        if (logicalPosition.y < TeleporterPad.GroundFloorMaxY
+            && TeleporterPad.IsPadCell(Mathf.RoundToInt(logicalPosition.x), Mathf.RoundToInt(logicalPosition.z)))
+        {
+            return false;
+        }
+
         Vector3 targetPosition = new Vector3(
             Mathf.Round(transform.position.x + worldDirection.x),
             transform.position.y,
@@ -146,19 +157,32 @@ public class PushableBox : MonoBehaviour
             return false;
         }
 
+        // A box pushed onto a pad lands on the twin; a busy twin refuses the push (and so the pusher's step).
+        TeleportResult teleport = TeleporterPad.Resolve(targetPosition, out Vector3 destination);
+        if (teleport == TeleportResult.Blocked)
+        {
+            return false;
+        }
+
+        Vector3 finalPosition = teleport == TeleportResult.Teleport ? destination : targetPosition;
+
         if (moveRoutine != null)
         {
             StopCoroutine(moveRoutine);
         }
 
-        logicalPosition = targetPosition;
+        logicalPosition = finalPosition;
+        if (teleport == TeleportResult.Teleport)
+        {
+            TeleporterPad.NotifyBoxTeleport(targetPosition);
+        }
 
         if (VFXManager.Instance != null)
         {
             VFXManager.Instance.PlayBoxPush(transform.position, worldDirection);
         }
 
-        moveRoutine = StartCoroutine(MoveRoutine(targetPosition));
+        moveRoutine = StartCoroutine(MoveRoutine(targetPosition, finalPosition));
         PlayPushSound();
         return true;
     }
@@ -187,6 +211,7 @@ public class PushableBox : MonoBehaviour
         transform.localScale = originScale;
         logicalPosition = originPosition;
         SetInPlay(true);
+        TeleporterPad.MarkDirty();
     }
 
     private void FallIntoHole()
@@ -264,7 +289,7 @@ public class PushableBox : MonoBehaviour
         }
     }
 
-    private IEnumerator MoveRoutine(Vector3 targetPosition)
+    private IEnumerator MoveRoutine(Vector3 targetPosition, Vector3 finalPosition)
     {
         isMoving = true;
 
@@ -282,6 +307,29 @@ public class PushableBox : MonoBehaviour
         }
 
         transform.position = targetPosition;
+
+        if (finalPosition != targetPosition)
+        {
+            // Teleported: placed on the twin, then grows back to size. The logical cell was the twin all along.
+            transform.position = finalPosition;
+            Physics.SyncTransforms();
+            if (VFXManager.Instance != null)
+            {
+                VFXManager.Instance.PlayTeleport(finalPosition);
+            }
+
+            elapsed = 0f;
+            while (elapsed < appearDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / appearDuration);
+                transform.localScale = originScale * Mathf.Lerp(0.6f, 1f, 1f - (1f - t) * (1f - t));
+                yield return null;
+            }
+
+            transform.localScale = originScale;
+        }
+
         isMoving = false;
         moveRoutine = null;
     }
