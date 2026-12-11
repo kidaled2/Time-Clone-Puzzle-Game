@@ -82,6 +82,28 @@ public class PushableBox : MonoBehaviour
     }
 
     /// <summary>
+    /// True when an in-play box's logical cell is (x, z) on the ground floor. Read-only, allocation-free.
+    /// Used by <see cref="TimedSwitch"/> so a box in a timed door's cell keeps the door open.
+    /// </summary>
+    public static bool IsBoxAt(int x, int z, float maxY)
+    {
+        for (int i = 0; i < ActiveBoxes.Count; i++)
+        {
+            PushableBox box = ActiveBoxes[i];
+            Vector3 logical = box.logicalPosition;
+            if (!box.hasFallen
+                && logical.y < maxY
+                && Mathf.RoundToInt(logical.x) == x
+                && Mathf.RoundToInt(logical.z) == z)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Drops every in-play box whose logical cell is (x, z) on the ground floor into the hole below it.
     /// Called by <see cref="CollapsingTile"/> at the moment it collapses.
     /// </summary>

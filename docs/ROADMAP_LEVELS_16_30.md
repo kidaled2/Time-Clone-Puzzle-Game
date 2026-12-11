@@ -29,7 +29,7 @@ Bütün bölümlerde [AGENTS.md](../../AGENTS.md) kuralları geçerlidir:
 ## Üç yeni mekanik
 
 ### M1 · Zamanlı anahtar (Timed Switch)
-- **Kural:** Bir aktör (oyuncu ya da klon) anahtara bastığında bağlı kapı açılır. Aktör ayrıldıktan sonra kapı **N saniye** daha açık kalır, sonra kapanır. Varsayılan N = 3,0 sn, bölüm başına ayarlanır.
+- **Kural:** Bir aktör (oyuncu ya da klon) anahtara bastığında bağlı kapı açılır. Geri sayım **basış anında** başlar: kapı N saniye açık kalır, sonra kapanır (ayrılış anından saymak, anahtarın üstünde biten bir klonu kalıcı plakaya çevirirdi; bkz. `MECHANIC_TIMED_SWITCH.md`). Varsayılan N = 3,0 sn, bölüm başına ayarlanır.
 - **Yeniden basma:** Süreyi baştan başlatır.
 - **Kapı kapanırken:** Kapının hücresinde biri varsa kapı onun çıkmasını bekler. Kimse ezilmez.
 - **Farkı:** Plaka "bastığın sürece" açık tutar. Anahtar ise klonun basış anına bağlı bir **zaman penceresi** açar. Oyuncu kendi geçişini o pencereye göre ayarlar.

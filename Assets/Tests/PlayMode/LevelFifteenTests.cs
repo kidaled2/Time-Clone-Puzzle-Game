@@ -196,7 +196,7 @@ namespace TemporalEcho.Tests
             float deadline = Time.realtimeSinceStartup + 4f;
             while (SceneManager.GetActiveScene().name == "Level_15" && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("MainMenu"));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Level_16"));
         }
 
         private string TileState()

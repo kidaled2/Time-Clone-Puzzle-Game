@@ -263,6 +263,8 @@ public class LevelResetManager : MonoBehaviour
             }
         }
 
+        TimedSwitch.ResetAll();
+
         currentTurn++;
 
         for (int i = 0; i < allRecordings.Count; i++)
