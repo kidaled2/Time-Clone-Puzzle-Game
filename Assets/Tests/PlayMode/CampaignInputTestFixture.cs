@@ -97,6 +97,27 @@ namespace TemporalEcho.Tests
             }
         }
 
+        /// <summary>
+        /// Fast run: one move every <paramref name="interval"/> seconds of game time (keyboard or swipe). Keep the
+        /// interval above the 0.125 s step animation, or the input arrives mid-step and is dropped.
+        /// </summary>
+        protected IEnumerator MoveAt(Key key, int count, float interval)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float next = Time.time + interval;
+                if (touch)
+                {
+                    Vector2 direction = key == Key.W ? Vector2.up : key == Key.S ? Vector2.down :
+                        key == Key.A ? Vector2.left : Vector2.right;
+                    Vector2 start = new Vector2(Screen.width * 0.4f, Screen.height * 0.3f);
+                    yield return Touch(start, start + direction * 100f);
+                }
+                else yield return Press(key);
+                while (Time.time < next) yield return null;
+            }
+        }
+
         private IEnumerator Press(Key key)
         {
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));

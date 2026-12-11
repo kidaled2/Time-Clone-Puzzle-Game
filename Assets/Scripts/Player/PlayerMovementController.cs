@@ -272,6 +272,7 @@ namespace TimeClone.Player
             }
 
             CollapsingTile.NotifyActorStep(this, currentPosition, targetPosition);
+            TimedSwitch.NotifyActorStep(this, currentPosition, targetPosition);
             OnMoveConfirmed?.Invoke(inputDirection, targetPosition);
             StartMovement(targetPosition, worldDirection);
         }
