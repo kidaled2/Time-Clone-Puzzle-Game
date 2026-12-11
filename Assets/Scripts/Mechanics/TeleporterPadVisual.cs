@@ -5,13 +5,17 @@ using UnityEngine;
 /// Ready = open three-blade iris turning slowly with rising motes; Occupied = iris open and still, base glow at
 /// half; Closed (twin busy) = the blades meet in the middle as a star cap, nothing moves. A teleport flashes both
 /// pads (scale pulse and a short light column); a refused step makes the closed pad pulse and the cap shiver.
-/// A box resting on the pad shows a thin ring at its base. Driven in Update with a MaterialPropertyBlock, so it
-/// allocates nothing per frame. Meshes and materials come from TeleporterArtBuilder.
+/// A box resting on the pad shows a thin ring at its base. Glow and column fades swap shared tinted materials
+/// (MechanicMaterialCache, quantised steps) instead of property blocks, so the pad stays SRP Batcher compatible
+/// and allocates nothing per frame once each step has been seen. The iris blades and the motes are each drawn
+/// by one MergedPartsMesh. Meshes and materials come from TeleporterArtBuilder.
 /// </summary>
 [RequireComponent(typeof(TeleporterPad))]
 public class TeleporterPadVisual : MonoBehaviour
 {
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    private const float GlowStep = 0.05f;
+    private const float AlphaStep = 1f / 12f;
 
     [Header("Parts")]
     [SerializeField] private Transform visualRoot;
@@ -41,7 +45,10 @@ public class TeleporterPadVisual : MonoBehaviour
     [SerializeField] private float moteCycleSeconds = 1.6f;
 
     private TeleporterPad pad;
-    private MaterialPropertyBlock block;
+    private Material glowBaseMaterial;
+    private Material columnBaseMaterial;
+    private int glowStepShown = int.MinValue;
+    private int columnStepShown = int.MinValue;
     private Color glowColor;
     private Color columnColor;
     private float irisAngle;
@@ -54,7 +61,8 @@ public class TeleporterPadVisual : MonoBehaviour
     private void Awake()
     {
         pad = GetComponent<TeleporterPad>();
-        block = new MaterialPropertyBlock();
+        glowBaseMaterial = glowRenderer != null ? glowRenderer.sharedMaterial : null;
+        columnBaseMaterial = columnRenderer != null ? columnRenderer.sharedMaterial : null;
         if (visualRoot != null)
         {
             rootRestScale = visualRoot.localScale;
@@ -206,10 +214,13 @@ public class TeleporterPadVisual : MonoBehaviour
         }
 
         glowLevel = Mathf.MoveTowards(glowLevel, glowTarget, dt * 4f);
-        if (glowRenderer != null)
+        int glowStep = Mathf.RoundToInt(glowLevel / GlowStep);
+        if (glowRenderer != null && glowBaseMaterial != null && glowStep != glowStepShown)
         {
-            block.SetColor(BaseColorId, glowColor * glowLevel);
-            glowRenderer.SetPropertyBlock(block);
+            glowStepShown = glowStep;
+            Color tint = glowColor * (glowStep * GlowStep);
+            tint.a = glowColor.a;
+            glowRenderer.sharedMaterial = MechanicMaterialCache.Get(glowBaseMaterial, tint, Color.black);
         }
 
         UpdateMotes(state == PadState.Ready);
@@ -266,12 +277,13 @@ public class TeleporterPadVisual : MonoBehaviour
 
         float rise = 1f - (1f - t) * (1f - t);
         column.localScale = new Vector3(1f, Mathf.Max(0.01f, rise * columnHeight), 1f);
-        if (columnRenderer != null)
+        int alphaStep = Mathf.CeilToInt((1f - t) / AlphaStep);
+        if (columnRenderer != null && columnBaseMaterial != null && alphaStep != columnStepShown)
         {
+            columnStepShown = alphaStep;
             Color c = columnColor;
-            c.a = columnColor.a * (1f - t);
-            block.SetColor(BaseColorId, c);
-            columnRenderer.SetPropertyBlock(block);
+            c.a = columnColor.a * Mathf.Clamp01(alphaStep * AlphaStep);
+            columnRenderer.sharedMaterial = MechanicMaterialCache.Get(columnBaseMaterial, c, Color.black);
         }
     }
 

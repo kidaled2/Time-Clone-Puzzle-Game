@@ -10,7 +10,8 @@ using UnityEngine.Rendering;
 /// teleport flash and five motes. Shared materials only (one violet for every pad); TeleporterPadVisual drives
 /// state with a MaterialPropertyBlock. Sized close to a full tile with thick (>= 0.12 unit) frames (dark base
 /// colour, strong violet emission) over a deep violet well, so the pad and its circle/square pairing stay readable
-/// at 1080x2340 portrait. Creates the prefab when missing, otherwise rewires it and keeps its GUID.
+/// at 1080x2340 portrait. The three blades are drawn by one renderer on Iris and the five motes by one on Motes
+/// (MergedPartsMesh), so an idle pad costs 5 renderers instead of 11. Creates the prefab when missing, otherwise rewires it and keeps its GUID.
 /// Safe to re-run.
 /// </summary>
 public static class TeleporterArtBuilder
@@ -181,6 +182,10 @@ public static class TeleporterArtBuilder
                 blades[i].localPosition = new Vector3(Mathf.Sin(rad) * IrisOpenRadius, BladeHeight * 0.5f, Mathf.Cos(rad) * IrisOpenRadius);
                 blades[i].localRotation = Quaternion.Euler(0f, i * 120f, 0f);
             }
+
+            // One renderer per animated group; the blades and motes keep their transforms for TeleporterPadVisual.
+            MergedPartsBuild.ConfigureMerged(irisRoot, blades, iris, MeshFolder + "/TeleporterIrisMerged.asset");
+            MergedPartsBuild.ConfigureMerged(motesRoot, motes, frame, MeshFolder + "/TeleporterMotesMerged.asset");
 
             PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
         }
@@ -402,6 +407,17 @@ public static class TeleporterArtBuilder
             existing.Clear();
             existing.SetVertices(mesh.vertices);
             existing.SetNormals(mesh.normals);
+            // Clear() keeps the old vertex layout, so unset channels would hold uninitialised data: set them too.
+            if (mesh.uv.Length == mesh.vertexCount)
+            {
+                existing.SetUVs(0, mesh.uv);
+            }
+
+            if (mesh.tangents.Length == mesh.vertexCount)
+            {
+                existing.SetTangents(mesh.tangents);
+            }
+
             existing.SetTriangles(mesh.triangles, 0);
             existing.RecalculateBounds();
             EditorUtility.SetDirty(existing);

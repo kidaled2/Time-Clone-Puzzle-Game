@@ -10,7 +10,9 @@ using UnityEngine.Rendering;
 /// that slide from emitter to receiver, a four-bit spark for the cut point, a four-tooth crown on the receiver, and
 /// the bar/dot meshes of the door lintel "beam bar". Colours come from the existing cyan/magenta/amber family: lit and
 /// dim parts reuse the shared timed-switch segment materials, the halo gets one shared transparent material per
-/// variant. Creates LaserEmitter.prefab and LaserReceiver.prefab when missing, otherwise rewires them and keeps
+/// variant. Renderer budget: the three dashes and the four spark bits are each drawn by one MergedPartsMesh, the
+/// four crown teeth are one baked mesh and each lintel half (bar + dot) is one baked mesh, so an emitter costs 5
+/// renderers, a receiver 3 and a beam door's lintel 2. Creates LaserEmitter.prefab and LaserReceiver.prefab when missing, otherwise rewires them and keeps
 /// their GUIDs. Safe to re-run.
 /// </summary>
 public static class LaserGateArtBuilder
@@ -58,6 +60,7 @@ public static class LaserGateArtBuilder
             MeshFolder + "/LaserLintelBar.asset");
         Mesh dotMesh = SaveMesh(EnvironmentArtBuilder.BuildBevelBox("LaserLintelDot", new Vector3(0.14f, 0.14f, 0.14f), 0.015f, Vector3.one),
             MeshFolder + "/LaserLintelDot.asset");
+        Mesh halfMesh = BuildLintelHalf(barMesh, dotMesh);
 
         var lit = new Material[3];
         var dim = new Material[3];
@@ -77,13 +80,27 @@ public static class LaserGateArtBuilder
         Material darkFrame = AssetDatabase.LoadAssetAtPath<Material>(DarkFrameMaterialPath);
         Material dash = AssetDatabase.LoadAssetAtPath<Material>(DashMaterialPath);
 
-        WireEmitter(postMesh, lensMesh, unitMesh, dashMesh, sparkMesh, barMesh, dotMesh, darkFrame, dash, lit, dim, halo);
+        WireEmitter(postMesh, lensMesh, unitMesh, dashMesh, sparkMesh, barMesh, dotMesh, halfMesh, darkFrame, dash, lit, dim, halo);
         WireReceiver(postMesh, lensMesh, toothMesh, darkFrame, lit[0], dim[0]);
         AssetDatabase.SaveAssets();
     }
 
+    /// <summary>One lintel half: the bar centred on the half's origin and the dot at its outer (-x) end.</summary>
+    private static Mesh BuildLintelHalf(Mesh barMesh, Mesh dotMesh)
+    {
+        var combine = new[]
+        {
+            new CombineInstance { mesh = barMesh, transform = Matrix4x4.identity },
+            new CombineInstance { mesh = dotMesh, transform = Matrix4x4.Translate(new Vector3(-0.25f, 0f, 0f)) }
+        };
+        var mesh = new Mesh { name = "LaserLintelHalf" };
+        mesh.CombineMeshes(combine, true, true);
+        mesh.RecalculateBounds();
+        return MergedPartsBuild.StoreMesh(mesh, MeshFolder + "/LaserLintelHalf.asset");
+    }
+
     private static void WireEmitter(Mesh postMesh, Mesh lensMesh, Mesh unitMesh, Mesh dashMesh, Mesh sparkMesh, Mesh barMesh,
-        Mesh dotMesh, Material darkFrame, Material dashMaterial, Material[] lit, Material[] dim, Material[] halo)
+        Mesh dotMesh, Mesh halfMesh, Material darkFrame, Material dashMaterial, Material[] lit, Material[] dim, Material[] halo)
     {
         GameObject root = LoadOrSeed(EmitterPrefabPath, "LaserEmitter");
         try
@@ -120,18 +137,28 @@ public static class LaserGateArtBuilder
                 Setup(dashes[i], new Vector3(0f, 0f, 0.3f + i * 0.75f), dashMesh, dashMaterial);
             }
 
+            Transform dashHost = Child(beam, "Dashes_Merged");
+            ResetLocal(dashHost, Vector3.zero);
+            MergedPartsBuild.ConfigureMerged(dashHost, dashes, dashMaterial, MeshFolder + "/LaserDashesMerged.asset",
+                ShadowCastingMode.Off, false);
+
             Transform spark = Child(beam, "Spark");
             ResetLocal(spark, Vector3.zero);
+            spark.gameObject.SetActive(true);
             var bits = new Transform[SparkCount];
-            var bitRenderers = new Renderer[SparkCount];
             for (int i = 0; i < SparkCount; i++)
             {
                 float angle = i * Mathf.PI * 0.5f + Mathf.PI * 0.25f;
                 Transform pivot = Child(spark, "Bit_" + i);
-                bitRenderers[i] = Setup(pivot, new Vector3(Mathf.Cos(angle) * 0.13f, Mathf.Sin(angle) * 0.13f, -0.04f), sparkMesh, lit[0]);
+                Setup(pivot, new Vector3(Mathf.Cos(angle) * 0.13f, Mathf.Sin(angle) * 0.13f, -0.04f), sparkMesh, lit[0]);
                 pivot.localRotation = Quaternion.Euler(0f, 0f, 45f);
                 bits[i] = pivot;
             }
+
+            var bitRenderers = new Renderer[]
+            {
+                MergedPartsBuild.ConfigureMerged(spark, bits, lit[0], MeshFolder + "/LaserSparkMerged.asset", ShadowCastingMode.Off, false)
+            };
 
             var serialized = new SerializedObject(visual);
             serialized.FindProperty("gate").objectReferenceValue = gate;
@@ -151,6 +178,7 @@ public static class LaserGateArtBuilder
             SetArray(serialized.FindProperty("haloMaterials"), halo);
             serialized.FindProperty("lintelBarMesh").objectReferenceValue = barMesh;
             serialized.FindProperty("lintelDotMesh").objectReferenceValue = dotMesh;
+            serialized.FindProperty("lintelHalfMesh").objectReferenceValue = halfMesh;
             serialized.FindProperty("lensOffset").floatValue = LensOffset;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
@@ -182,12 +210,26 @@ public static class LaserGateArtBuilder
 
             Transform crown = Child(visualRoot, "Crown");
             ResetLocal(crown, new Vector3(0f, postTop, 0f));
+            // The four teeth move and change material together: bake them into one mesh on Crown itself
+            // (LaserGateVisual collects the crown's renderers with GetComponentsInChildren).
+            var teeth = new List<MeshFilter>();
             for (int i = 0; i < 4; i++)
             {
                 float x = (i & 1) == 0 ? -0.15f : 0.15f;
                 float z = (i & 2) == 0 ? -0.15f : 0.15f;
-                Setup(Child(crown, "Tooth_" + i), new Vector3(x, 0.08f, z), toothMesh, toothDim);
+                Transform tooth = Child(crown, "Tooth_" + i);
+                Setup(tooth, new Vector3(x, 0.08f, z), toothMesh, toothDim);
+                teeth.Add(tooth.GetComponent<MeshFilter>());
             }
+
+            Mesh crownMesh = MergedPartsBuild.BakeStatic(crown, teeth, MeshFolder + "/LaserCrownMerged.asset");
+            foreach (MeshFilter tooth in teeth)
+            {
+                Object.DestroyImmediate(tooth.gameObject);
+            }
+
+            Renderer crownRenderer = Setup(crown, new Vector3(0f, postTop, 0f), crownMesh, toothDim);
+            crownRenderer.transform.localPosition = new Vector3(0f, postTop, 0f);
 
             PrefabUtility.SaveAsPrefabAsset(root, ReceiverPrefabPath);
         }
@@ -373,6 +415,17 @@ public static class LaserGateArtBuilder
             existing.Clear();
             existing.SetVertices(mesh.vertices);
             existing.SetNormals(mesh.normals);
+            // Clear() keeps the old vertex layout, so unset channels would hold uninitialised data: set them too.
+            if (mesh.uv.Length == mesh.vertexCount)
+            {
+                existing.SetUVs(0, mesh.uv);
+            }
+
+            if (mesh.tangents.Length == mesh.vertexCount)
+            {
+                existing.SetTangents(mesh.tangents);
+            }
+
             existing.SetTriangles(mesh.triangles, 0);
             existing.RecalculateBounds();
             EditorUtility.SetDirty(existing);

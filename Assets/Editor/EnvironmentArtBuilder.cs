@@ -69,6 +69,194 @@ public static class EnvironmentArtBuilder
         }
     }
 
+    private const string CombinedFloorFolder = MeshFolder + "/CombinedFloors";
+    private const string CombinedFloorRootName = "StaticFloor_Combined";
+    private static readonly string[] CombinablePrefabs = { "Tile_Gray", "Tile_Dark", "UpperFloorTile", "Wall" };
+
+    /// <summary>
+    /// Mobile batching: draws the scene's static floor tiles, upper tiles and walls with one renderer per
+    /// (material, shadow mode) instead of one per tile. The tile objects and their colliders stay where they are
+    /// (only their MeshRenderers are disabled), so the grid, raycasts and the DioramaBase builder are unchanged.
+    /// Anything with behaviour (collapsing tiles, plates, pads, ramps, doors, exit) is a different prefab and is
+    /// never combined. Re-run after editing a level's tiles; it rebuilds the combined meshes in place.
+    /// </summary>
+    [MenuItem("Temporal Echo/Art/Combine Static Floor (Active Scene)")]
+    public static void CombineStaticFloorActiveScene()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+        {
+            Debug.LogError("Combine Static Floor: leave Play mode first.");
+            return;
+        }
+
+        Scene scene = SceneManager.GetActiveScene();
+        CombineStaticFloor(scene);
+        EditorSceneManager.SaveScene(scene);
+    }
+
+    /// <summary>Runs the combine on every Level_* scene in the build list. Refuses (no dialog) when the open scene is dirty.</summary>
+    [MenuItem("Temporal Echo/Art/Combine Static Floor (All Levels)")]
+    public static void CombineStaticFloorAllLevels()
+    {
+        Scene active = SceneManager.GetActiveScene();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || active.isDirty)
+        {
+            Debug.LogError("Combine Static Floor: leave Play mode and save the open scene first.");
+            return;
+        }
+
+        string activePath = active.path;
+        foreach (EditorBuildSettingsScene buildScene in EditorBuildSettings.scenes)
+        {
+            if (!Path.GetFileNameWithoutExtension(buildScene.path).StartsWith("Level_"))
+            {
+                continue;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(buildScene.path, OpenSceneMode.Single);
+            CombineStaticFloor(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        if (!string.IsNullOrEmpty(activePath))
+        {
+            EditorSceneManager.OpenScene(activePath, OpenSceneMode.Single);
+        }
+    }
+
+    public static GameObject CombineStaticFloor(Scene scene)
+    {
+        GameObject combinedRoot = null;
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            if (root.name == CombinedFloorRootName)
+            {
+                combinedRoot = root;
+                break;
+            }
+        }
+
+        var groups = new Dictionary<string, List<MeshRenderer>>();
+        var groupOrder = new List<string>();
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            if (root == combinedRoot)
+            {
+                continue;
+            }
+
+            foreach (MeshRenderer renderer in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!IsCombinableFloorPiece(renderer))
+                {
+                    continue;
+                }
+
+                string key = renderer.sharedMaterial.name + "|" + renderer.shadowCastingMode + "|" + renderer.receiveShadows + "|" + renderer.gameObject.layer;
+                if (!groups.TryGetValue(key, out List<MeshRenderer> list))
+                {
+                    list = new List<MeshRenderer>();
+                    groups[key] = list;
+                    groupOrder.Add(key);
+                }
+
+                list.Add(renderer);
+            }
+        }
+
+        if (combinedRoot != null)
+        {
+            Object.DestroyImmediate(combinedRoot);
+            combinedRoot = null;
+        }
+
+        if (groups.Count == 0)
+        {
+            return null;
+        }
+
+        combinedRoot = new GameObject(CombinedFloorRootName);
+        SceneManager.MoveGameObjectToScene(combinedRoot, scene);
+        combinedRoot.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        groupOrder.Sort(System.StringComparer.Ordinal);
+        foreach (string key in groupOrder)
+        {
+            List<MeshRenderer> renderers = groups[key];
+            MeshRenderer first = renderers[0];
+            bool casts = first.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off;
+            string partName = first.sharedMaterial.name + (casts ? "_Shadow" : "");
+            var piece = new GameObject(partName);
+            piece.transform.SetParent(combinedRoot.transform, false);
+            piece.layer = first.gameObject.layer;
+
+            var filters = new List<MeshFilter>();
+            foreach (MeshRenderer renderer in renderers)
+            {
+                filters.Add(renderer.GetComponent<MeshFilter>());
+            }
+
+            Mesh mesh = MergedPartsBuild.BakeStatic(piece.transform, filters,
+                CombinedFloorFolder + "/" + scene.name + "_" + partName + ".asset");
+            piece.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var combined = piece.AddComponent<MeshRenderer>();
+            combined.sharedMaterial = first.sharedMaterial;
+            combined.shadowCastingMode = first.shadowCastingMode;
+            combined.receiveShadows = first.receiveShadows;
+            combined.lightProbeUsage = first.lightProbeUsage;
+            combined.reflectionProbeUsage = first.reflectionProbeUsage;
+
+            foreach (MeshRenderer renderer in renderers)
+            {
+                renderer.enabled = false;
+                EditorUtility.SetDirty(renderer);
+            }
+        }
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        return combinedRoot;
+    }
+
+    /// <summary>
+    /// A renderer inside an active Tile_Gray / Tile_Dark / UpperFloorTile / Wall prefab instance whose whole
+    /// instance holds only transforms, mesh filters, renderers and colliders (no behaviour), one material.
+    /// </summary>
+    private static bool IsCombinableFloorPiece(MeshRenderer renderer)
+    {
+        GameObject go = renderer.gameObject;
+        if (!go.activeInHierarchy || renderer.sharedMaterials.Length != 1 || renderer.sharedMaterial == null)
+        {
+            return false;
+        }
+
+        var filter = go.GetComponent<MeshFilter>();
+        if (filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable)
+        {
+            return false;
+        }
+
+        GameObject instanceRoot = PrefabUtility.GetOutermostPrefabInstanceRoot(go);
+        if (instanceRoot == null)
+        {
+            return false;
+        }
+
+        GameObject source = PrefabUtility.GetCorrespondingObjectFromSource(instanceRoot);
+        if (source == null || System.Array.IndexOf(CombinablePrefabs, source.name) < 0)
+        {
+            return false;
+        }
+
+        foreach (Component component in instanceRoot.GetComponentsInChildren<Component>(true))
+        {
+            if (!(component is Transform || component is MeshFilter || component is MeshRenderer || component is Collider))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>Creates or refreshes the base mesh under the scene's floor tiles and walls.</summary>
     public static GameObject BuildDioramaBase(Scene scene)
     {
