@@ -235,7 +235,7 @@ namespace TemporalEcho.Tests
             Assert.That(TileState(), Is.EqualTo("Collapsed"), "X fell behind clone 1; the box on (1,0) did not care.");
             Assert.That(cyanReclosed.Fired, Is.False, "The box keeps the cyan door open.");
             yield return Move(Key.A);
-            yield return TimedSwitchTestUtil.WaitForScene("Level_26", "MainMenu");
+            yield return TimedSwitchTestUtil.WaitForScene("Level_26", "Level_27");
         }
     }
 }
