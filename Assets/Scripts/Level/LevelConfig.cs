@@ -8,7 +8,7 @@ public class LevelConfig : ScriptableObject
     public int levelIndex = 1;
 
     [Header("Clone Settings")]
-    [Range(1, 3)]
+    [Range(1, 4)]
     public int maxTurns = 2;
 
     [Header("Scene Transition")]

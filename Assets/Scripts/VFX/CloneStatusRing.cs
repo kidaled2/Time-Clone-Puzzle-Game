@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Thin ring under a clone that shows which clone it is (clone 1 circle, clone 2 screen diamond, in the slot
-/// colour) and how its replay is going: a progress arc that fills over the recording, a soft breath while the
+/// Thin ring under a clone that shows which clone it is (clone 1 cyan circle, clone 2 magenta screen diamond,
+/// clone 3 cyan screen diamond) and how its replay is going: a progress arc that fills over the recording, a soft breath while the
 /// clone waits, a dashed line plus one shake and edge notch when a recorded step was blocked, and a fade-out
 /// once the recording has ended. Reads CloneController state in LateUpdate and writes a per-slot material,
 /// so it allocates nothing per frame and stays SRP Batcher compatible (no MaterialPropertyBlock).
@@ -20,7 +20,7 @@ public sealed class CloneStatusRing : MonoBehaviour
     private static readonly int NotchDirId = Shader.PropertyToID("_NotchDir");
 
     // One material per clone slot, reused for every respawn (clones are rebuilt each turn).
-    private static readonly Material[] SlotMaterials = new Material[2];
+    private static readonly Material[] SlotMaterials = new Material[3];
 
     [SerializeField] private CloneController clone;
     [SerializeField] private MeshRenderer ringRenderer;
@@ -116,7 +116,9 @@ public sealed class CloneStatusRing : MonoBehaviour
             SlotMaterials[slot] = material;
         }
 
-        material.SetColor(ColorId, slotColors != null && slot < slotColors.Length ? slotColors[slot] : Color.white);
+        // Clone 3 reuses clone 1's colour: no new palette entry, the square shape tells it apart.
+        int colorSlot = slot == 2 ? 0 : slot;
+        material.SetColor(ColorId, slotColors != null && colorSlot < slotColors.Length ? slotColors[colorSlot] : Color.white);
         material.SetFloat(ShapeId, slot == 0 ? 0f : 1f);
         ringRenderer.sharedMaterial = material;
         ringRenderer.enabled = true;

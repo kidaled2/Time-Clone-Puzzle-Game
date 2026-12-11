@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -11,12 +12,40 @@ public class ResonanceLock : MonoBehaviour
         public PressurePlate[] plates;
     }
 
+    private static readonly List<ResonanceLock> ActiveLocks = new List<ResonanceLock>(2);
+    private static readonly string[] CountWords = { "zero", "one", "two", "three", "four", "five", "six" };
+
     [SerializeField] private Chord[] sequence;
     [SerializeField] private SlidingDoor gate;
     [SerializeField] private TMP_Text score;
 
     public int CompletedChords { get; private set; }
     private int displayedCount = -1;
+
+    private void OnEnable()
+    {
+        ActiveLocks.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        ActiveLocks.Remove(this);
+    }
+
+    /// <summary>Turn start: every lock forgets its chords (the gate itself is closed by the door reset).</summary>
+    public static void ResetAll()
+    {
+        for (int i = 0; i < ActiveLocks.Count; i++)
+        {
+            ActiveLocks[i].ResetLock();
+        }
+    }
+
+    public void ResetLock()
+    {
+        CompletedChords = 0;
+        displayedCount = -1;
+    }
 
     private void Update()
     {
@@ -43,7 +72,14 @@ public class ResonanceLock : MonoBehaviour
 
         if (occupied == displayedCount) return;
         displayedCount = occupied;
-        score.text = $"Hold three {target.label} together   {occupied}/{target.plates.Length}\n" +
-                     "Triangles   /   Diamonds   /   Rings";
+        int count = target.plates.Length;
+        string countWord = count < CountWords.Length ? CountWords[count] : count.ToString();
+        string text = $"Hold {countWord} {target.label} together   {occupied}/{count}";
+        if (sequence.Length > 1)
+        {
+            text += "\nTriangles   /   Diamonds   /   Rings";
+        }
+
+        score.text = text;
     }
 }

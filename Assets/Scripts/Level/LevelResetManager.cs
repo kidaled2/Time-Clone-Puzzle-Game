@@ -266,6 +266,7 @@ public class LevelResetManager : MonoBehaviour
         TimedSwitch.ResetAll();
         LaserGate.ResetAll();
         TeleporterPad.ResetAll();
+        ResonanceLock.ResetAll();
 
         currentTurn++;
 
@@ -511,7 +512,9 @@ public class LevelResetManager : MonoBehaviour
             return;
         }
 
-        Material bodyMaterial = index == 0 ? cloneMaterial1Body : cloneMaterial2Body;
+        // Clone 3 mixes the two existing palettes (clone 1 body, clone 2 glow) instead of adding a colour;
+        // its status ring is a cyan square, so each clone differs from the others in at least one cue.
+        Material bodyMaterial = index == 1 ? cloneMaterial2Body : cloneMaterial1Body;
         Material rimMaterial = index == 0 ? cloneMaterial1Rim : cloneMaterial2Rim;
 
         if (bodyMaterial == null)
