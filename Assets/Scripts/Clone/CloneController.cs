@@ -274,6 +274,7 @@ public class CloneController : MonoBehaviour, IActorTag
             isStepping = true;
             CollapsingTile.NotifyActorStep(this, transform.position, finalPosition);
             TimedSwitch.NotifyActorStep(this, transform.position, finalPosition);
+            LaserGate.NotifyActorStep(this, transform.position, finalPosition);
             TeleporterPad.NotifyActorStep(this, transform.position, finalPosition);
 
             PlayStepFlash();

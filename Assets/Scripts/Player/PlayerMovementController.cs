@@ -290,6 +290,7 @@ namespace TimeClone.Player
 
             CollapsingTile.NotifyActorStep(this, currentPosition, finalPosition);
             TimedSwitch.NotifyActorStep(this, currentPosition, finalPosition);
+            LaserGate.NotifyActorStep(this, currentPosition, finalPosition);
             TeleporterPad.NotifyActorStep(this, currentPosition, finalPosition);
 
             // The recording keeps the pad cell; a replaying clone resolves the twin itself.

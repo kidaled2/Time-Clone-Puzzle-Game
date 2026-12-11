@@ -167,7 +167,7 @@ namespace TemporalEcho.Tests
             Assert.That(player.transform.position.y, Is.GreaterThanOrEqualTo(1.2f), "On the box, not teleported.");
             Assert.That(TeleporterTestUtil.Occupants(padB), Is.EqualTo(0));
             yield return Move(Key.D, 3);
-            yield return TimedSwitchTestUtil.WaitForScene("Level_21", "MainMenu");
+            yield return TimedSwitchTestUtil.WaitForScene("Level_21", "Level_22");
         }
     }
 }
