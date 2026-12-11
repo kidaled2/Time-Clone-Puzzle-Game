@@ -19,7 +19,11 @@ public static class PlayerFaceBuilder
         Transform head = root.transform.Find("Character_Root/Head");
         Transform leftEye = head.Find("Eye_Left");
         Transform rightEye = head.Find("Eye_Right");
-        Material glow = leftEye.GetComponent<MeshRenderer>().sharedMaterial;
+        // The oval eyes are drawn by the merged Face_Glow renderer (ActorArtBuilder); fall back to the shared glow.
+        var eyeRenderer = leftEye.GetComponent<MeshRenderer>();
+        Material glow = eyeRenderer != null
+            ? eyeRenderer.sharedMaterial
+            : AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Player/PlayerEyeGlow.mat");
 
         Renderer leftHappy = EnsureHappyEye(head, "EyeHappy_Left", leftEye, arc, glow);
         Renderer rightHappy = EnsureHappyEye(head, "EyeHappy_Right", rightEye, arc, glow);

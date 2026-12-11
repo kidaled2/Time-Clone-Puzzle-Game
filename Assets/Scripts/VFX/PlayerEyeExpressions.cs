@@ -197,10 +197,20 @@ public sealed class PlayerEyeExpressions : MonoBehaviour
 
     private static void SetEyeVisible(Transform eye, bool visible)
     {
-        Renderer renderer = eye != null ? eye.GetComponent<Renderer>() : null;
+        if (eye == null)
+        {
+            return;
+        }
+
+        // Merged eyes (MergedPartsMesh on the head) have no renderer of their own: an inactive part is hidden.
+        Renderer renderer = eye.GetComponent<Renderer>();
         if (renderer != null)
         {
             renderer.enabled = visible;
+        }
+        else if (eye.gameObject.activeSelf != visible)
+        {
+            eye.gameObject.SetActive(visible);
         }
     }
 }

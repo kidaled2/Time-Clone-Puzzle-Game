@@ -28,6 +28,8 @@ public static class ActorArtBuilder
     private static readonly Vector3 BodyPosition = new Vector3(0f, 0.15f, 0f);
     private static readonly Vector3 BodyScale = new Vector3(0.55f, 0.5f, 0.4f);
     private static readonly Vector3 OutlineScale = BodyScale * 1.08f;
+    private static readonly Vector3 HeadOutlineScale = HeadScale * 1.08f;
+    private const string PlayerFaceGlowPath = "Assets/Models/Player/PlayerFaceGlowMerged.asset";
 
     // Back power pack (Character_Root units; the body's back face is at z -0.2). A two-tier chamfered shell
     // gives one panel line, a dark inset plate frames a softly glowing power cell.
@@ -93,6 +95,8 @@ public static class ActorArtBuilder
 
         BuildBackPack(root.transform.Find("Character_Root"), roundedBox, eyeGlow);
         BuildFace(root.transform.Find("Character_Root"), head, roundedBox, eyeMesh, visor, eyeGlow, eyeGlow);
+        MergeFaceGlow(head, eyeGlow);
+        SetPlayerShadowCasters(root.transform.Find("Character_Root"));
         EnsureSquash(root);
         PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefab);
         PrefabUtility.UnloadPrefabContents(root);
@@ -277,9 +281,16 @@ public static class ActorArtBuilder
         {
             new MeshPart(roundedBox, BodyPosition, OutlineScale, false),
             new MeshPart(roundedBox, PackBaseCenter + new Vector3(0f, 0f, -0.005f), PackBaseSize + PackOutlinePad, false),
-            new MeshPart(roundedBox, PackPanelCenter, PackPanelSize, true)
+            new MeshPart(roundedBox, PackPanelCenter, PackPanelSize, true),
+            // The head outline does not bob with the head (it was a Character_Root sibling), so it bakes in statically.
+            new MeshPart(roundedBox, HeadPosition, HeadOutlineScale, false)
         };
         outline.GetComponent<MeshFilter>().sharedMesh = BakeLocal(outlineParts, BodyPosition, OutlineScale, "PlayerBodyOutlineWithBackPack", PlayerOutlinePackPath);
+        Transform headOutline = characterRoot.Find("Head_Outline");
+        if (headOutline != null)
+        {
+            Object.DestroyImmediate(headOutline.gameObject);
+        }
 
         Transform cell = GetOrCreate(characterRoot, "Back_Cell", roundedBox, glowMaterial);
         cell.localPosition = PackCellCenter;
@@ -376,6 +387,11 @@ public static class ActorArtBuilder
             eye.SetParent(head, false);
             eye.GetComponent<MeshFilter>().sharedMesh = eyeMesh;
             var renderer = eye.GetComponent<MeshRenderer>();
+            if (renderer == null)
+            {
+                renderer = eye.gameObject.AddComponent<MeshRenderer>();
+            }
+
             renderer.sharedMaterial = eyeMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             float x = side == "Eye_Left" ? -0.075f : 0.075f;
@@ -388,6 +404,42 @@ public static class ActorArtBuilder
         tip.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         glow.Add(tip.GetComponent<MeshRenderer>());
         return glow;
+    }
+
+    /// <summary>
+    /// Both oval eyes and the antenna tip share the glow material and ride on the head: one renderer
+    /// (MergedPartsMesh on Head/Face_Glow) draws them and re-bakes only while an eye blinks or widens.
+    /// PlayerEyeExpressions hides the oval eyes by deactivating them when the happy arcs show.
+    /// </summary>
+    private static void MergeFaceGlow(Transform head, Material glow)
+    {
+        Transform host = head.Find("Face_Glow");
+        if (host == null)
+        {
+            host = new GameObject("Face_Glow").transform;
+            host.SetParent(head, false);
+        }
+
+        host.localPosition = Vector3.zero;
+        host.localRotation = Quaternion.identity;
+        host.localScale = Vector3.one;
+        var parts = new[] { head.Find("Eye_Left"), head.Find("Eye_Right"), head.Find("Antenna_Tip") };
+        foreach (Transform part in parts)
+        {
+            part.gameObject.SetActive(true);
+        }
+
+        MergedPartsBuild.ConfigureMerged(host, parts, glow, PlayerFaceGlowPath, ShadowCastingMode.Off, false);
+    }
+
+    /// <summary>Only the body and head shells cast shadows; outline, visor and chest parts sit inside that silhouette.</summary>
+    private static void SetPlayerShadowCasters(Transform characterRoot)
+    {
+        foreach (MeshRenderer renderer in characterRoot.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            bool caster = renderer.name == "Body" || renderer.name == "Head";
+            renderer.shadowCastingMode = caster ? ShadowCastingMode.On : ShadowCastingMode.Off;
+        }
     }
 
     /// <summary>Positions a head child from Character_Root-space centre and size, undoing the head's scale.</summary>
@@ -410,7 +462,13 @@ public static class ActorArtBuilder
         }
 
         child.GetComponent<MeshFilter>().sharedMesh = mesh;
-        child.GetComponent<MeshRenderer>().sharedMaterial = material;
+        var renderer = child.GetComponent<MeshRenderer>();
+        if (renderer == null)
+        {
+            renderer = child.gameObject.AddComponent<MeshRenderer>();
+        }
+
+        renderer.sharedMaterial = material;
         return child;
     }
 

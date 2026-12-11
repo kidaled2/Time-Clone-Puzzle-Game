@@ -37,6 +37,8 @@ public class LaserGateVisual : MonoBehaviour
     [Header("Door Lintel Bar")]
     [SerializeField] private Mesh lintelBarMesh;
     [SerializeField] private Mesh lintelDotMesh;
+    [Tooltip("Bar and dot baked into one mesh per half (one renderer per half). Falls back to bar + dot when empty.")]
+    [SerializeField] private Mesh lintelHalfMesh;
     [SerializeField] private Vector3 lintelLocalPosition = new Vector3(0f, 0.5f, 0f);
     [SerializeField] private float lintelHalfLength = 0.5f;
     [SerializeField] private float lintelSplitOffset = 0.32f;
@@ -385,16 +387,23 @@ public class LaserGateVisual : MonoBehaviour
         Transform root = new GameObject("BeamBar").transform;
         root.SetParent(door.transform, false);
         root.localPosition = lintelLocalPosition;
-        lintelRenderers = new Renderer[4];
-        lintelLeft = CreateHalf(root, "BeamBar_L", 0);
-        lintelRight = CreateHalf(root, "BeamBar_R", 2);
+        bool merged = lintelHalfMesh != null;
+        lintelRenderers = new Renderer[merged ? 2 : 4];
+        lintelLeft = CreateHalf(root, "BeamBar_L", 0, merged);
+        lintelRight = CreateHalf(root, "BeamBar_R", merged ? 1 : 2, merged);
         lintelLit = false;
     }
 
-    private Transform CreateHalf(Transform root, string partName, int rendererSlot)
+    private Transform CreateHalf(Transform root, string partName, int rendererSlot, bool merged)
     {
         Transform half = new GameObject(partName).transform;
         half.SetParent(root, false);
+        if (merged)
+        {
+            lintelRenderers[rendererSlot] = CreatePart(half, partName + "_Mesh", lintelHalfMesh, Vector3.zero);
+            return half;
+        }
+
         lintelRenderers[rendererSlot] = CreatePart(half, partName + "_Line", lintelBarMesh, Vector3.zero);
         lintelRenderers[rendererSlot + 1] = CreatePart(half, partName + "_Dot", lintelDotMesh,
             new Vector3(-lintelHalfLength * 0.5f, 0f, 0f));

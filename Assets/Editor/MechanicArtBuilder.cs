@@ -37,6 +37,22 @@ public static class MechanicArtBuilder
         AssetDatabase.SaveAssets();
     }
 
+    /// <summary>Rebuilds only the exit portal from the glow textures already on disk (doors and plates untouched).</summary>
+    [MenuItem("Temporal Echo/Art/Build Exit Portal Art")]
+    public static void BuildExitOnly()
+    {
+        var radial = AssetDatabase.LoadAssetAtPath<Texture2D>(TextureFolder + "/Glow_Radial.png");
+        var vertical = AssetDatabase.LoadAssetAtPath<Texture2D>(TextureFolder + "/Glow_Vertical.png");
+        if (radial == null || vertical == null)
+        {
+            Debug.LogError("Build Exit Portal Art: run Build Mechanic Art once to create the glow textures.");
+            return;
+        }
+
+        BuildExit(radial, vertical);
+        AssetDatabase.SaveAssets();
+    }
+
     private static void BuildDoor(Texture2D panelTexture)
     {
         var frameParts = new List<(Vector3 position, Vector3 size)>
@@ -129,7 +145,7 @@ public static class MechanicArtBuilder
         ringMaterial.SetColor("_BaseColor", ExitGreen * 2.2f);
         EditorUtility.SetDirty(ringMaterial);
         Material coreMaterial = CreateAdditive(MaterialFolder + "/Exit_Core.mat", radial, new Color(0f, 1f, 0.45f, 0.9f));
-        Material beamMaterial = CreateAdditive(MaterialFolder + "/Exit_Beam.mat", vertical, new Color(0f, 1f, 0.45f, 0.55f));
+        Material beamMaterial = CreateAdditive(MaterialFolder + "/Exit_Beam.mat", vertical, new Color(0f, 1f, 0.45f, 0.3f));
         Material moteMaterial = CreateAdditive(MaterialFolder + "/Exit_Motes.mat", radial, Color.white);
 
         GameObject root = PrefabUtility.LoadPrefabContents(ExitPrefab);
@@ -155,6 +171,20 @@ public static class MechanicArtBuilder
         ConfigureChild(root.transform, "PortalRing", new Vector3(0f, 0.065f, 0f), Vector3.one, ring, ringMaterial);
         ConfigureChild(root.transform, "PortalCore", new Vector3(0f, 0.07f, 0f), new Vector3(0.95f, 1f, 0.95f), quad, coreMaterial);
         Transform haloTransform = ConfigureChild(root.transform, "PortalHalo", new Vector3(0f, 0.45f, 0f), Vector3.one, halo, ringMaterial);
+
+        // Ring and halo share Exit_Ring: one renderer draws both; the halo keeps its transform for ExitPortalAnimator.
+        Transform ringHost = root.transform.Find("PortalRings_Merged");
+        if (ringHost == null)
+        {
+            ringHost = new GameObject("PortalRings_Merged").transform;
+            ringHost.SetParent(root.transform, false);
+        }
+
+        ringHost.localPosition = Vector3.zero;
+        ringHost.localRotation = Quaternion.identity;
+        ringHost.localScale = Vector3.one;
+        MergedPartsBuild.ConfigureMerged(ringHost, new[] { root.transform.Find("PortalRing"), haloTransform }, ringMaterial,
+            MeshFolder + "/PortalRingsMerged.asset", ShadowCastingMode.Off, false);
 
         Transform motes = root.transform.Find("PortalMotes");
         if (motes == null)
@@ -248,6 +278,11 @@ public static class MechanicArtBuilder
         child.localScale = scale;
         child.GetComponent<MeshFilter>().sharedMesh = mesh;
         var renderer = child.GetComponent<MeshRenderer>();
+        if (renderer == null)
+        {
+            renderer = child.gameObject.AddComponent<MeshRenderer>();
+        }
+
         renderer.sharedMaterial = material;
         renderer.shadowCastingMode = ShadowCastingMode.Off;
         renderer.receiveShadows = false;
