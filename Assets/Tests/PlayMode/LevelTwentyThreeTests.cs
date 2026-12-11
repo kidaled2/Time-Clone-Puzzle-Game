@@ -198,7 +198,7 @@ namespace TemporalEcho.Tests
             Assert.That(magentaDoor.enabled, Is.False, "Clone 2 holds the plate.");
             yield return Move(Key.A, 5);
             Assert.That(anyReclosed.Fired, Is.False, "No holder lets go while the player crosses.");
-            yield return TimedSwitchTestUtil.WaitForScene("Level_23", "MainMenu");
+            yield return TimedSwitchTestUtil.WaitForScene("Level_23", "Level_24");
         }
     }
 }

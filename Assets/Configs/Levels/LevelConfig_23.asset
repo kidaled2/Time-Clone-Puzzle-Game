@@ -15,5 +15,5 @@ MonoBehaviour:
   levelName: Level_23
   levelIndex: 23
   maxTurns: 3
-  nextSceneName: MainMenu
-  nextSceneIndex: 0
+  nextSceneName: Level_24
+  nextSceneIndex: 25
