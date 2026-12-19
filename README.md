@@ -19,7 +19,14 @@
 
 ---
 
-## 🎬 Trailer
+## 🎬 Gameplay video
+
+<p align="center">
+  <a href="https://youtu.be/s3U3pB-sOQw">
+    <img src="https://img.youtube.com/vi/s3U3pB-sOQw/maxresdefault.jpg" alt="Watch the Temporal Echo gameplay video on YouTube" width="820">
+  </a><br>
+  <a href="https://youtu.be/s3U3pB-sOQw"><b>Watch the gameplay video on YouTube</b></a>
+</p>
 
 [Watch the Temporal Echo trailer](https://drive.google.com/file/d/1fF9CMgP0KFvGJqrpRR0kongFRP1gkNtv/view?usp=drive_link)
 
