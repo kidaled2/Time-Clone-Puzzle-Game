@@ -77,7 +77,7 @@ namespace TimeClone.UI
             }
 
             PlaceMarks();
-            int level = MainMenuManager.LastPlayedLevel;
+            int level = TimeClone.Level.GameProgress.LastPlayedLevel;
             ShowTheme(level > 0 ? Mathf.Clamp((level - 1) / 10, 0, themes.Length - 1) : 0);
             SetFade(0f);
             StartCoroutine(Run());

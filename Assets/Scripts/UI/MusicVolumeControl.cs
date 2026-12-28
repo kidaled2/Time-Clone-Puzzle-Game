@@ -5,13 +5,16 @@ using UnityEngine.UI;
 
 namespace TimeClone.UI
 {
+    /// <summary>Opens and closes the audio panel and binds its music and effects sliders to the saved volumes.</summary>
     public sealed class MusicVolumeControl : MonoBehaviour
     {
         [SerializeField] private GameObject panelRoot;
         [SerializeField] private Slider volumeSlider;
         [SerializeField] private TextMeshProUGUI valueLabel;
+        [SerializeField] private Slider effectsSlider;
+        [SerializeField] private TextMeshProUGUI effectsValueLabel;
 
-        private bool initialized;
+        public bool IsOpen => panelRoot != null && panelRoot.activeInHierarchy;
 
         private void Awake()
         {
@@ -20,40 +23,41 @@ namespace TimeClone.UI
                 panelRoot = gameObject;
             }
 
-            if (volumeSlider == null)
-            {
-                volumeSlider = GetComponentInChildren<Slider>(true);
-            }
+            Bind(volumeSlider, OnMusicChanged);
+            Bind(effectsSlider, OnEffectsChanged);
         }
 
         private void OnEnable()
         {
-            InitializeSlider();
+            ShowSavedVolumes();
+        }
+
+        private void OnDisable()
+        {
+            SoundSettings.Save();
         }
 
         private void OnDestroy()
         {
-            if (volumeSlider != null)
-            {
-                volumeSlider.onValueChanged.RemoveListener(OnSliderChanged);
-            }
+            Unbind(volumeSlider, OnMusicChanged);
+            Unbind(effectsSlider, OnEffectsChanged);
         }
 
         public void Show()
         {
-            InitializeSlider();
+            ShowSavedVolumes();
             SetPanelVisible(true);
         }
 
         public void Hide()
         {
             SetPanelVisible(false);
+            SoundSettings.Save();
         }
 
         public void Toggle()
         {
-            bool shouldShow = panelRoot == null || !panelRoot.activeSelf;
-            if (shouldShow)
+            if (panelRoot == null || !panelRoot.activeSelf)
             {
                 Show();
             }
@@ -63,49 +67,54 @@ namespace TimeClone.UI
             }
         }
 
-        private void InitializeSlider()
+        private void ShowSavedVolumes()
         {
-            if (initialized || volumeSlider == null)
-            {
-                return;
-            }
-
-            volumeSlider.minValue = 0f;
-            volumeSlider.maxValue = 1f;
-            volumeSlider.wholeNumbers = false;
-            volumeSlider.SetValueWithoutNotify(GetCurrentVolume());
-            volumeSlider.onValueChanged.AddListener(OnSliderChanged);
-            UpdateValueLabel(volumeSlider.value);
-            initialized = true;
+            Display(volumeSlider, valueLabel, SoundSettings.MusicVolume);
+            Display(effectsSlider, effectsValueLabel, SoundSettings.EffectsVolume);
         }
 
-        private static float GetCurrentVolume()
+        private void OnMusicChanged(float value)
         {
-            return MusicManager.Instance != null
-                ? MusicManager.Instance.MusicVolume
-                : MusicManager.GetSavedMusicVolume();
+            SoundSettings.MusicVolume = value;
+            MusicManager.RefreshVolume();
+            Display(volumeSlider, valueLabel, value);
         }
 
-        private void OnSliderChanged(float value)
+        private void OnEffectsChanged(float value)
         {
-            if (MusicManager.Instance != null)
-            {
-                MusicManager.Instance.SetMusicVolume(value);
-            }
-            else
-            {
-                PlayerPrefs.SetFloat("MusicVolume", Mathf.Clamp01(value));
-                PlayerPrefs.Save();
-            }
-
-            UpdateValueLabel(value);
+            SoundSettings.EffectsVolume = value;
+            Display(effectsSlider, effectsValueLabel, value);
         }
 
-        private void UpdateValueLabel(float value)
+        private static void Bind(Slider slider, UnityEngine.Events.UnityAction<float> changed)
         {
-            if (valueLabel != null)
+            if (slider != null)
             {
-                valueLabel.text = $"{Mathf.RoundToInt(Mathf.Clamp01(value) * 100f)}%";
+                slider.minValue = 0f;
+                slider.maxValue = 1f;
+                slider.wholeNumbers = false;
+                slider.onValueChanged.AddListener(changed);
+            }
+        }
+
+        private static void Unbind(Slider slider, UnityEngine.Events.UnityAction<float> changed)
+        {
+            if (slider != null)
+            {
+                slider.onValueChanged.RemoveListener(changed);
+            }
+        }
+
+        private static void Display(Slider slider, TextMeshProUGUI label, float value)
+        {
+            if (slider != null)
+            {
+                slider.SetValueWithoutNotify(value);
+            }
+
+            if (label != null)
+            {
+                label.text = $"{Mathf.RoundToInt(value * 100f)}%";
             }
         }
 

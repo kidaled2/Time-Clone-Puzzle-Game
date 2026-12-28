@@ -234,7 +234,7 @@ public class SlidingDoor : MonoBehaviour
             return;
         }
 
-        audioSource.PlayOneShot(clip, audioVolume);
+        audioSource.PlayOneShot(clip, audioVolume * TimeClone.Audio.SoundSettings.EffectsVolume);
     }
 
     /// <summary>

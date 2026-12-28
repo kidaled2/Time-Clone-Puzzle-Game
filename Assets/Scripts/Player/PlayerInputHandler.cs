@@ -18,7 +18,8 @@ namespace TimeClone.Player
 
         [Header("Touch")]
         [SerializeField, Min(1f)] private float minSwipeDistancePixels = 50f;
-        [SerializeField, Min(0f)] private float swipeAxisDeadZonePixels = 18f;
+        [Tooltip("How far a straight sideways or up/down swipe may drift and still count as that arrow key.")]
+        [SerializeField, Range(0f, 30f)] private float straightSwipeToleranceDegrees = 10f;
 
         [Header("State")]
         [SerializeField] private bool inputEnabled = true;
@@ -252,27 +253,28 @@ namespace TimeClone.Player
         }
 #endif
 
+        /// <summary>
+        /// The board is seen from its corner, so its four directions run diagonally on screen: up-right is W,
+        /// up-left A, down-left S and down-right D. The player moves the way the finger moved. A straight swipe
+        /// lies between two of them and keeps the arrow key meaning (up W, left A, down S, right D).
+        /// </summary>
         private bool TryGetSwipeDirection(Vector2 swipeDelta, out Vector2 direction)
         {
-            float absX = Mathf.Abs(swipeDelta.x);
-            float absY = Mathf.Abs(swipeDelta.y);
-            float dominantAxisMagnitude = Mathf.Max(absX, absY);
-            if (dominantAxisMagnitude < minSwipeDistancePixels)
+            direction = Vector2.zero;
+            if (swipeDelta.magnitude < minSwipeDistancePixels)
             {
-                direction = Vector2.zero;
                 return false;
             }
 
-            float axisDifference = Mathf.Abs(absX - absY);
-            if (axisDifference < swipeAxisDeadZonePixels)
+            float angle = Mathf.Atan2(swipeDelta.y, swipeDelta.x) * Mathf.Rad2Deg;
+            int quarter = Mathf.FloorToInt(Mathf.Repeat(angle - straightSwipeToleranceDegrees, 360f) / 90f);
+            switch (quarter)
             {
-                direction = Vector2.zero;
-                return false;
+                case 0: direction = Vector2.up; break;
+                case 1: direction = Vector2.left; break;
+                case 2: direction = Vector2.down; break;
+                default: direction = Vector2.right; break;
             }
-
-            direction = absX > absY
-                ? new Vector2(Mathf.Sign(swipeDelta.x), 0f)
-                : new Vector2(0f, Mathf.Sign(swipeDelta.y));
 
             return true;
         }

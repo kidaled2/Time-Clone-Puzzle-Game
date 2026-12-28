@@ -1,10 +1,7 @@
-using System.Collections;
+using TimeClone.Level;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-
-#if DOTWEEN
-using DG.Tweening;
-#endif
 
 namespace TimeClone.UI
 {
@@ -12,21 +9,16 @@ namespace TimeClone.UI
     {
         [SerializeField] private GameObject mainMenuPanel;
         [SerializeField] private GameObject levelSelectPanel;
-        [SerializeField] private GameObject creditsPanel;
-        [SerializeField] private float creditsDuration = 3f;
         [SerializeField] private LevelSelectPager levelSelectPager;
+        [SerializeField] private TextMeshProUGUI startLabel;
 
         public const string TutorialSceneName = "Level_Tutorial";
 
         public static bool enteredViaLevelSelect = false;
 
-        /// <summary>Number of the last Level_N scene loaded this session; level select opens on its page.</summary>
-        public static int LastPlayedLevel { get; private set; }
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void TrackLastPlayedLevel()
         {
-            LastPlayedLevel = 0;
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
@@ -36,36 +28,46 @@ namespace TimeClone.UI
             int level;
             if (LevelSelectPager.TryParseLevel(scene.name, LevelSelectPager.LevelScenePrefix, out level))
             {
-                LastPlayedLevel = level;
+                GameProgress.LastPlayedLevel = level;
             }
         }
 
-        private CanvasGroup creditsCanvasGroup;
-        private Coroutine creditsCoroutine;
-
-#if DOTWEEN
-        private Tween creditsFadeTween;
-#endif
-
-        private void Awake()
-        {
-            if (creditsPanel != null)
-            {
-                creditsCanvasGroup = creditsPanel.GetComponent<CanvasGroup>();
-            }
-        }
+        private MusicVolumeControl audioControl;
 
         private void Start()
         {
+            if (startLabel != null)
+            {
+                startLabel.text = GetContinueLevel() > 1 ? "CONTINUE" : "START";
+            }
+
+            audioControl = GetComponentInChildren<MusicVolumeControl>(true);
             OnBackToMainMenu();
         }
 
-        private void OnDisable()
+        /// <summary>The back button closes the open panel; on the menu itself it leaves the game.</summary>
+        private void Update()
         {
-            StopCreditsFlow();
+            if (!BackButton.WasPressedThisFrame)
+            {
+                return;
+            }
+
+            if (audioControl != null && audioControl.IsOpen)
+            {
+                audioControl.Hide();
+            }
+            else if (levelSelectPanel != null && levelSelectPanel.activeSelf)
+            {
+                OnBackToMainMenu();
+            }
+            else if (Application.isMobilePlatform)
+            {
+                Application.Quit();
+            }
         }
 
-        /// <summary>First-time players start with the tutorial; afterwards Start goes straight to Level 1.</summary>
+        /// <summary>First-time players start with the tutorial; afterwards Start continues where they left off.</summary>
         public void OnStartPressed()
         {
             enteredViaLevelSelect = false;
@@ -75,25 +77,46 @@ namespace TimeClone.UI
                 return;
             }
 
-            SceneManager.LoadScene(1);
+            SceneManager.LoadScene(LevelSelectPager.LevelScenePrefix + GetContinueLevel());
+        }
+
+        /// <summary>
+        /// The level opened last, or the next unfinished one after it (starting over from Level 1 if needed).
+        /// Level 1 for a new player and once every level is completed.
+        /// </summary>
+        public static int GetContinueLevel()
+        {
+            int levelCount = 0;
+            while (Application.CanStreamedLevelBeLoaded(LevelSelectPager.LevelScenePrefix + (levelCount + 1)))
+            {
+                levelCount++;
+            }
+
+            int first = Mathf.Clamp(GameProgress.LastPlayedLevel, 1, Mathf.Max(1, levelCount));
+            for (int i = 0; i < levelCount; i++)
+            {
+                int level = (first - 1 + i) % levelCount + 1;
+                if (!GameProgress.IsCompleted(LevelSelectPager.LevelScenePrefix + level))
+                {
+                    return level;
+                }
+            }
+
+            return 1;
         }
 
         /// <summary>Replays the tutorial; finishing it continues to Level 1.</summary>
         public void OnHowToPlayPressed()
         {
-            StopCreditsFlow();
             enteredViaLevelSelect = false;
             SceneManager.LoadScene(TutorialSceneName);
         }
 
         public void OnLevelSelectPressed()
         {
-            StopCreditsFlow();
             ShowPanel(mainMenuPanel, false);
             ShowPanel(levelSelectPanel, true);
-            ShowPanel(creditsPanel, false);
-            ResetCreditsVisuals();
-            ShowLevelSelectPageFor(LastPlayedLevel);
+            ShowLevelSelectPageFor(GameProgress.LastPlayedLevel);
         }
 
         /// <summary>Switches the level select grid to the page that holds the given level number.</summary>
@@ -111,90 +134,10 @@ namespace TimeClone.UI
             SceneManager.LoadScene(levelIndex);
         }
 
-        public void OnCreditsPressed()
-        {
-            StopCreditsFlow();
-            ShowPanel(mainMenuPanel, false);
-            ShowPanel(levelSelectPanel, false);
-            ShowPanel(creditsPanel, true);
-            ResetCreditsVisuals();
-
-            creditsCoroutine = StartCoroutine(CreditsRoutine());
-        }
-
         public void OnBackToMainMenu()
         {
-            StopCreditsFlow();
             ShowPanel(levelSelectPanel, false);
-            ShowPanel(creditsPanel, false);
             ShowPanel(mainMenuPanel, true);
-            ResetCreditsVisuals();
-        }
-
-        private IEnumerator CreditsRoutine()
-        {
-            yield return FadeCreditsIn();
-            yield return new WaitForSeconds(creditsDuration);
-            creditsCoroutine = null;
-            OnBackToMainMenu();
-        }
-
-        private IEnumerator FadeCreditsIn()
-        {
-            if (creditsCanvasGroup == null)
-            {
-                yield break;
-            }
-
-#if DOTWEEN
-            if (creditsFadeTween != null)
-            {
-                creditsFadeTween.Kill();
-            }
-
-            creditsCanvasGroup.alpha = 0f;
-            creditsFadeTween = creditsCanvasGroup.DOFade(1f, 0.35f).SetEase(Ease.OutSine);
-            yield return creditsFadeTween.WaitForCompletion();
-            creditsFadeTween = null;
-#else
-            float duration = 0.35f;
-            float elapsed = 0f;
-            creditsCanvasGroup.alpha = 0f;
-
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                creditsCanvasGroup.alpha = Mathf.Lerp(0f, 1f, elapsed / duration);
-                yield return null;
-            }
-
-            creditsCanvasGroup.alpha = 1f;
-#endif
-        }
-
-        private void StopCreditsFlow()
-        {
-            if (creditsCoroutine != null)
-            {
-                StopCoroutine(creditsCoroutine);
-                creditsCoroutine = null;
-            }
-
-#if DOTWEEN
-            if (creditsFadeTween != null)
-            {
-                creditsFadeTween.Kill();
-                creditsFadeTween = null;
-            }
-#endif
-        }
-
-        private void ResetCreditsVisuals()
-        {
-            if (creditsCanvasGroup != null)
-            {
-                creditsCanvasGroup.alpha = 0f;
-            }
         }
 
         private static void ShowPanel(GameObject panel, bool shouldShow)

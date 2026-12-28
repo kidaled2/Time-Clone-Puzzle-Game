@@ -34,7 +34,7 @@ namespace TimeClone.UI
                 ? levelSceneIndex
                 : SceneManager.GetActiveScene().buildIndex;
 
-            if (LevelBestTimeSession.TryGetBestTime(targetSceneIndex, out float bestSeconds))
+            if (GameProgress.TryGetBestTime(targetSceneIndex, out float bestSeconds))
             {
                 bestTimeLabel.gameObject.SetActive(true);
                 bestTimeLabel.text = $"Best time: {FormatSeconds(bestSeconds)} seconds";
@@ -49,7 +49,7 @@ namespace TimeClone.UI
         private static string FormatSeconds(float seconds)
         {
             return seconds < 10f
-                ? seconds.ToString("0.0")
+                ? seconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                 : Mathf.CeilToInt(seconds).ToString();
         }
     }

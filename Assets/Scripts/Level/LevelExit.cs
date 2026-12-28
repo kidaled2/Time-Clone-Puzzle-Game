@@ -178,35 +178,27 @@ public class LevelExit : MonoBehaviour
             return;
         }
 
-        audioSource.PlayOneShot(achievementClip, achievementVolume);
+        audioSource.PlayOneShot(achievementClip, achievementVolume * TimeClone.Audio.SoundSettings.EffectsVolume);
     }
 
     /// <summary>
-    /// Submits this turn's time as the level's best. Returns true when it beat an earlier best;
+    /// Saves the level as completed with this turn's time. Returns true when it beat an earlier best;
     /// <paramref name="elapsedSeconds"/> is negative when no timer is available.
     /// </summary>
     private bool RecordBestTime(out float elapsedSeconds)
     {
         elapsedSeconds = -1f;
         TurnTimer[] timers = FindObjectsByType<TurnTimer>(FindObjectsSortMode.None);
-        if (timers == null || timers.Length == 0 || timers[0] == null)
+        if (timers.Length > 0)
         {
-            return false;
+            TurnTimer timer = timers[0];
+            elapsedSeconds = Mathf.Clamp(
+                timer.TurnDuration - timer.TimeRemaining,
+                0f,
+                timer.TurnDuration);
         }
-
-        TurnTimer timer = timers[0];
-        elapsedSeconds = Mathf.Clamp(
-            timer.TurnDuration - timer.TimeRemaining,
-            0f,
-            timer.TurnDuration);
 
         Scene activeScene = SceneManager.GetActiveScene();
-        if (activeScene.buildIndex < 0)
-        {
-            return false;
-        }
-
-        bool hadBest = LevelBestTimeSession.TryGetBestTime(activeScene.buildIndex, out _);
-        return LevelBestTimeSession.TrySubmitBestTime(activeScene.buildIndex, elapsedSeconds) && hadBest;
+        return activeScene.buildIndex >= 0 && GameProgress.RecordCompletion(activeScene.name, elapsedSeconds);
     }
 }

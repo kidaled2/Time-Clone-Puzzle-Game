@@ -204,7 +204,7 @@ namespace TimeClone.UI
             }
 
             AudioSource source = GetSharedAudioSource();
-            source.PlayOneShot(clickClip, clickVolume);
+            source.PlayOneShot(clickClip, clickVolume * TimeClone.Audio.SoundSettings.EffectsVolume);
         }
 
         private static AudioSource GetSharedAudioSource()

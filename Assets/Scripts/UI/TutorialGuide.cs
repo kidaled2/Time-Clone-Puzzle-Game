@@ -213,7 +213,7 @@ namespace TimeClone.UI
             {
                 case Step.Move:
                     return touch
-                        ? Key + "SWIPE" + End + " up, down, left or right to move one tile."
+                        ? Key + "SWIPE" + End + " diagonally, along the tiles, to move one tile."
                         : "Move one tile at a time with " + Key + "W A S D" + End + " or the " + Key + "ARROW KEYS" + End + ".";
                 case Step.ReachPlate:
                     return "Your first move started the " + Accent + "RECORDING" + End + " and the " + Accent + "TIMER" + End +

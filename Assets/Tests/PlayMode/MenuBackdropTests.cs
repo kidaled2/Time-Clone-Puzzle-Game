@@ -97,7 +97,7 @@ namespace TemporalEcho.Tests
             Assert.That(root.Cast<Transform>().Count(t => t.name.StartsWith("Theme_") && t.gameObject.activeSelf), Is.EqualTo(1));
 
             var corners = new Vector3[4];
-            foreach (string name in new[] { "Logo", "StartButton", "HowToPlayButton", "SelectLevelButton", "AudioButton", "CreditsButton" })
+            foreach (string name in new[] { "Logo", "StartButton", "HowToPlayButton", "SelectLevelButton", "AudioButton" })
             {
                 ((RectTransform)GameObject.Find(name).transform).GetWorldCorners(corners);
                 foreach (Vector3 corner in corners)

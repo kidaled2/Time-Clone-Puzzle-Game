@@ -10,6 +10,8 @@ namespace TimeClone.UI
         [SerializeField] private int levelSceneIndex;
         [SerializeField] private MainMenuManager menuManager;
         [SerializeField] private TextMeshProUGUI bestTimeLabel;
+        [Tooltip("Frame of the level that CONTINUE opens.")]
+        [SerializeField] private Sprite nextLevelFrame;
 
         public int LevelSceneIndex => levelSceneIndex;
 
@@ -25,11 +27,11 @@ namespace TimeClone.UI
         {
             foreach (TextMeshProUGUI label in GetComponentsInChildren<TextMeshProUGUI>(true))
             {
-                float y = -14f;
+                float y = -26f;
                 if (label != bestTimeLabel)
                 {
-                    y = hasBestTime ? 8f : 0f;
-                    label.fontSize = hasBestTime ? 25f : 30f;
+                    y = hasBestTime ? 15f : 0f;
+                    label.fontSize = hasBestTime ? 34f : 38f;
                 }
 
                 RectTransform rect = label.rectTransform;
@@ -54,6 +56,10 @@ namespace TimeClone.UI
             }
 
             RefreshBestTimeLabel();
+            if (nextLevelFrame != null && name == LevelSelectPager.ButtonPrefix + MainMenuManager.GetContinueLevel())
+            {
+                GetComponent<Image>().sprite = nextLevelFrame;
+            }
         }
 
         private void OnEnable()
@@ -68,7 +74,7 @@ namespace TimeClone.UI
                 return;
             }
 
-            if (LevelBestTimeSession.TryGetBestTime(levelSceneIndex, out float bestSeconds))
+            if (GameProgress.TryGetBestTime(levelSceneIndex, out float bestSeconds))
             {
                 bestTimeLabel.gameObject.SetActive(true);
                 bestTimeLabel.text = $"BEST {FormatSeconds(bestSeconds)}s";
@@ -85,7 +91,7 @@ namespace TimeClone.UI
         private static string FormatSeconds(float seconds)
         {
             return seconds < 10f
-                ? seconds.ToString("0.0")
+                ? seconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                 : Mathf.CeilToInt(seconds).ToString();
         }
     }

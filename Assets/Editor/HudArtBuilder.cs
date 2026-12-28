@@ -31,7 +31,15 @@ public static class HudArtBuilder
     private const float ContentMargin = 34f;
     // Frame scale of the text cards: thin enough that two text rows stay clear of the neon line.
     private const float CardFrameScale = 1.2f;
-    private const float PauseStackLift = 94f;
+
+    // Touch sizes: icon buttons fill the top bar, CLONE is the main action. Gap keeps the neon glows apart.
+    private const float IconButtonSize = 104f;
+    private const float IconSize = 54f;
+    private const float ScreenMargin = 32f;
+    private const float ButtonGap = 22f;
+    private static readonly Vector2 CloneButtonSize = new Vector2(350f, 140f);
+    // One audio panel layout for the menu and the pause menu: it covers the buttons behind it.
+    private static readonly Vector2 AudioPanelSize = new Vector2(620f, 530f);
 
     private static readonly Color Navy = new Color(0.02f, 0.03f, 0.08f, 0.84f);
     private static readonly Color Cyan = new Color(0.25f, 0.9f, 1f, 1f);
@@ -84,7 +92,7 @@ public static class HudArtBuilder
         {
             if (root.name == "GameCanvas")
             {
-                StyleAudioPanel(root.transform.Find("AudioSettingsPanel"), frame, fill, pip, null);
+                StyleAudioPanel(root.transform.Find("AudioSettingsPanel"), frame, fill, pip, MenuAudioPosition);
                 RemoveButtonOutlines(root.transform);
             }
         }
@@ -111,10 +119,7 @@ public static class HudArtBuilder
         Sprite pip = AssetDatabase.LoadAssetAtPath<Sprite>(PipPath);
         StyleTimer(safeArea.Find("TimerPanel"), frame, fill);
         StyleCloneCounter(safeArea.Find("CloneCounterPanel"), frame, fill);
-        // Clear gaps between the clone counter, reset and pause so their glows never touch.
-        StyleIconButton(safeArea.Find("ResetButton"), frame, fill, -334f);
-        StyleIconButton(safeArea.Find("PauseButton"), frame, fill, -438f);
-        StyleCloneButton(safeArea.Find("CloneButton"));
+        StyleTouchButtons(safeArea, frame, fill);
         var tutorialGuide = Object.FindFirstObjectByType<TimeClone.UI.TutorialGuide>(FindObjectsInactive.Include);
         if (tutorialGuide != null)
         {
@@ -125,8 +130,7 @@ public static class HudArtBuilder
         BuildPlanningCard(canvas, safeArea, frame, fill);
         BuildTimeUpBanner(canvas, frame, fill);
         StylePauseMenu(canvas.Find("PauseMenuPanel"), frame, fill);
-        // Opens as a popup just below the pause card instead of covering the quit button.
-        StyleAudioPanel(canvas.Find("PauseMenuPanel/PauseMenuCard/AudioSettingsPanel"), frame, fill, pip, new Vector2(0f, -340f));
+        StyleAudioPanel(canvas.Find("PauseMenuPanel/PauseMenuCard/AudioSettingsPanel"), frame, fill, pip, Vector2.zero);
         RemoveButtonOutlines(canvas);
 
         // The pause overlay must stay on top of everything.
@@ -255,6 +259,15 @@ public static class HudArtBuilder
         }
     }
 
+    /// <summary>Reset and pause sit left of the clone counter, however wide it is in this level.</summary>
+    private static void StyleTouchButtons(Transform safeArea, Sprite frame, Sprite fill)
+    {
+        float resetX = -(ScreenMargin + ((RectTransform)safeArea.Find("CloneCounterPanel")).sizeDelta.x + ButtonGap);
+        StyleIconButton(safeArea.Find("ResetButton"), frame, fill, resetX);
+        StyleIconButton(safeArea.Find("PauseButton"), frame, fill, resetX - IconButtonSize - ButtonGap);
+        StyleCloneButton(safeArea.Find("CloneButton"));
+    }
+
     private static void StyleIconButton(Transform button, Sprite frame, Sprite fill, float x)
     {
         if (button == null)
@@ -262,8 +275,8 @@ public static class HudArtBuilder
             return;
         }
 
-        // 72 reference px keeps the touch target above ~9 mm on phones.
-        Place((RectTransform)button, new Vector2(1f, 1f), new Vector2(x, -32f - (TopBarHeight - 72f) * 0.5f), new Vector2(72f, 72f));
+        Place((RectTransform)button, new Vector2(1f, 1f),
+            new Vector2(x, -ScreenMargin - (TopBarHeight - IconButtonSize) * 0.5f), Vector2.one * IconButtonSize);
         foreach (Outline outline in button.GetComponents<Outline>())
         {
             Object.DestroyImmediate(outline);
@@ -274,7 +287,7 @@ public static class HudArtBuilder
         {
             if (child.name.EndsWith("Icon"))
             {
-                ((RectTransform)child).sizeDelta = new Vector2(36f, 36f);
+                ((RectTransform)child).sizeDelta = Vector2.one * IconSize;
                 child.GetComponent<Image>().color = TextWhite;
             }
         }
@@ -287,12 +300,12 @@ public static class HudArtBuilder
             return;
         }
 
-        Place((RectTransform)button, new Vector2(1f, 0f), new Vector2(-32f, 32f), new Vector2(260f, 104f));
+        Place((RectTransform)button, new Vector2(1f, 0f), new Vector2(-ScreenMargin, ScreenMargin), CloneButtonSize);
         Transform label = button.Find("CloneButton_Label");
         if (label != null)
         {
             var text = label.GetComponent<TextMeshProUGUI>();
-            text.fontSize = 32f;
+            text.fontSize = 44f;
             text.fontStyle = FontStyles.Bold;
             text.characterSpacing = 8f;
             text.color = TextWhite;
@@ -315,9 +328,7 @@ public static class HudArtBuilder
 
         // Taller than before so the buttons clear the neon frame.
         ((RectTransform)card).sizeDelta = new Vector2(600f, 480f);
-        // Centre the card plus the audio popup below it (card top +240, popup bottom -340 - 88 = -428), so
-        // the popup clears the home indicator / gesture bar on short 21:9 landscape screens.
-        ((RectTransform)card).anchoredPosition = new Vector2(0f, PauseStackLift);
+        ((RectTransform)card).anchoredPosition = Vector2.zero;
         StylePanel(card, frame, fill, Cyan, 0.8f);
         card.GetComponent<Image>().color = OpaqueNavy;
         Transform title = card.Find("PauseTitle");
@@ -455,11 +466,6 @@ public static class HudArtBuilder
         SetFrameScale(canvas.Find("LevelCompletePanel/Card"));
         SetFrameScale(canvas.Find("TimeUpPanel/Card"));
         SetFrameScale(safeArea.Find("TutorialHintCard"));
-
-        Transform audio = canvas.Find("PauseMenuPanel/PauseMenuCard/AudioSettingsPanel");
-        ((RectTransform)audio.Find("Title")).anchoredPosition = new Vector2(0f, 36f);
-        ((RectTransform)audio.Find("MusicVolumeSlider")).anchoredPosition = new Vector2(-35f, -22f);
-        ((RectTransform)audio.Find("ValueLabel")).anchoredPosition = new Vector2(174f, -22f);
 
         var guide = Object.FindFirstObjectByType<TimeClone.UI.TutorialGuide>(FindObjectsInactive.Include);
         if (guide != null)
@@ -722,7 +728,112 @@ public static class HudArtBuilder
         serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    private static void StyleAudioPanel(Transform panel, Sprite frame, Sprite fill, Sprite pip, Vector2? position)
+    // Covers the menu's button column, which runs from START (+65) to AUDIO (-381).
+    private static readonly Vector2 MenuAudioPosition = new Vector2(0f, -158f);
+
+    /// <summary>
+    /// Applies only the touch button sizes and the audio panel to the menu and every level; other serialized HUD
+    /// values stay untouched.
+    /// </summary>
+    [MenuItem("Temporal Echo/Art/Build Touch Buttons And Audio Panel (All Scenes)")]
+    public static void BuildTouchControlsAll()
+    {
+        Sprite frame = AssetDatabase.LoadAssetAtPath<Sprite>(FramePath);
+        Sprite fill = AssetDatabase.LoadAssetAtPath<Sprite>(FillPath);
+        Sprite pip = AssetDatabase.LoadAssetAtPath<Sprite>(PipPath);
+        var paths = new System.Collections.Generic.List<string>(BackdropBuilder.LevelScenePaths());
+        paths.Add("Assets/Scenes/_LevelTemplate.unity");
+        paths.Add(MainMenuPath);
+        foreach (string path in paths)
+        {
+            var scene = EditorSceneManager.OpenScene(path);
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name != "GameCanvas")
+                {
+                    continue;
+                }
+
+                Transform canvas = root.transform;
+                if (path == MainMenuPath)
+                {
+                    StyleAudioPanel(canvas.Find("AudioSettingsPanel"), frame, fill, pip, MenuAudioPosition);
+                    StyleMenuButtons(canvas.Find("MainMenuPanel"));
+                    StyleLevelSelect(canvas.Find("LevelSelectPanel"));
+                    var menu = new SerializedObject(root.GetComponent<TimeClone.UI.MainMenuManager>());
+                    menu.FindProperty("startLabel").objectReferenceValue =
+                        canvas.Find("MainMenuPanel/StartButton/StartButton_Label").GetComponent<TextMeshProUGUI>();
+                    menu.ApplyModifiedPropertiesWithoutUndo();
+                }
+                else
+                {
+                    StyleTouchButtons(canvas.Find("SafeArea"), frame, fill);
+                    Transform card = canvas.Find("PauseMenuPanel/PauseMenuCard");
+                    ((RectTransform)card).anchoredPosition = Vector2.zero;
+                    StyleMenuButton(card.Find("ResumeButton"), 58f, 420f, 90f, 34f);
+                    StyleMenuButton(card.Find("AudioButton"), -44f, 420f, 90f, 34f);
+                    StyleMenuButton(card.Find("QuitToMainMenuButton"), -146f, 420f, 90f, 34f);
+                    card.Find("QuitToMainMenuButton/QuitToMainMenuButton_Label").GetComponent<TextMeshProUGUI>().text = "MAIN MENU";
+                    StyleAudioPanel(canvas.Find("PauseMenuPanel/PauseMenuCard/AudioSettingsPanel"), frame, fill, pip, Vector2.zero);
+                }
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+    }
+
+    /// <summary>START leads; the other buttons share one size and one gap.</summary>
+    private static void StyleMenuButtons(Transform panel)
+    {
+        StyleMenuButton(panel.Find("StartButton"), 10f, 500f, 110f, 42f);
+        StyleMenuButton(panel.Find("HowToPlayButton"), -112f, 500f, 90f, 34f);
+        StyleMenuButton(panel.Find("SelectLevelButton"), -224f, 500f, 90f, 34f);
+        StyleMenuButton(panel.Find("AudioButton"), -336f, 500f, 90f, 34f);
+    }
+
+    private static void StyleMenuButton(Transform button, float y, float width, float height, float fontSize, float x = 0f)
+    {
+        PlaceCentred(button, x, y, width, height);
+        var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+        label.fontSize = fontSize;
+        label.fontStyle = FontStyles.Bold;
+        Stretch(label.rectTransform);
+    }
+
+    /// <summary>Five wide columns fill a landscape phone, with every page control in one row under them.</summary>
+    private static void StyleLevelSelect(Transform panel)
+    {
+        const float ControlsY = -290f;
+        PlaceCentred(panel.Find("LevelSelectTitle"), 0f, 372f, 800f, 80f);
+        PlaceCentred(panel.Find("PageIndicator"), 0f, 306f, 240f, 44f);
+        Transform levels = panel.Find("LevelGrid");
+        PlaceCentred(levels, 0f, 38f, 1600f, 424f);
+        var grid = levels.GetComponent<GridLayoutGroup>();
+        grid.cellSize = new Vector2(300f, 124f);
+        grid.spacing = new Vector2(24f, 24f);
+        grid.constraintCount = 5;
+        StyleMenuButton(panel.Find("PrevPageButton"), ControlsY, 300f, 96f, 32f, -648f);
+        StyleMenuButton(panel.Find("BackButton"), ControlsY, 360f, 96f, 34f);
+        StyleMenuButton(panel.Find("NextPageButton"), ControlsY, 300f, 96f, 32f, 648f);
+
+        Sprite nextFrame = panel.parent.Find("MainMenuPanel/StartButton").GetComponent<Image>().sprite;
+        foreach (var button in levels.GetComponentsInChildren<TimeClone.UI.LevelSelectButton>(true))
+        {
+            var best = button.transform.Find("BestTimeLabel").GetComponent<TextMeshProUGUI>();
+            best.fontSize = 24f;
+            best.color = ExitGreen;
+            var serialized = new SerializedObject(button);
+            serialized.FindProperty("nextLevelFrame").objectReferenceValue = nextFrame;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+
+    /// <summary>
+    /// Title, a music row, an effects row and a BACK button. Each row is a name and a value above a wide slider
+    /// whose whole height takes touches. Every control that opens this panel gets both sliders.
+    /// </summary>
+    private static void StyleAudioPanel(Transform panel, Sprite frame, Sprite fill, Sprite pip, Vector2 position)
     {
         if (panel == null)
         {
@@ -734,75 +845,113 @@ public static class HudArtBuilder
             Object.DestroyImmediate(outline);
         }
 
-        if (position.HasValue)
-        {
-            // In-level popup: taller so the title clears the frame like the menu panel does.
-            var panelRect = (RectTransform)panel;
-            panelRect.anchoredPosition = position.Value;
-            panelRect.sizeDelta = new Vector2(500f, 176f);
-            Transform levelTitle = panel.Find("Title");
-            if (levelTitle != null)
-            {
-                ((RectTransform)levelTitle).anchoredPosition = new Vector2(0f, 36f);
-            }
-
-            Transform levelSlider = panel.Find("MusicVolumeSlider");
-            if (levelSlider != null)
-            {
-                ((RectTransform)levelSlider).anchoredPosition = new Vector2(-35f, -22f);
-            }
-
-            Transform levelValue = panel.Find("ValueLabel");
-            if (levelValue != null)
-            {
-                ((RectTransform)levelValue).anchoredPosition = new Vector2(174f, -22f);
-            }
-        }
-
+        var panelRect = (RectTransform)panel;
+        panelRect.anchoredPosition = position;
+        panelRect.sizeDelta = AudioPanelSize;
+        panel.SetAsLastSibling();
         StylePanel(panel, frame, fill, Violet, 1f);
         panel.GetComponent<Image>().color = OpaqueNavy;
 
-        Transform title = panel.Find("Title");
-        if (title != null)
+        TextMeshProUGUI title = EnsureText(panel, "Title", "AUDIO", 38f, new Color(0.86f, 0.8f, 1f, 1f));
+        title.fontStyle = FontStyles.Bold;
+        title.characterSpacing = 10f;
+        title.alignment = TextAlignmentOptions.Center;
+        PlaceCentred(title.transform, 0f, 208f, 500f, 50f);
+
+        var slider = (RectTransform)panel.Find("MusicVolumeSlider");
+        Transform effects = panel.Find("EffectsVolumeSlider");
+        if (effects == null)
         {
-            var text = title.GetComponent<TextMeshProUGUI>();
-            text.fontStyle = FontStyles.Bold;
-            text.characterSpacing = 10f;
-            text.color = new Color(0.86f, 0.8f, 1f, 1f);
+            effects = Object.Instantiate(slider.gameObject, panel, false).transform;
+            effects.name = "EffectsVolumeSlider";
         }
 
-        Transform value = panel.Find("ValueLabel");
-        if (value != null)
-        {
-            var text = value.GetComponent<TextMeshProUGUI>();
-            text.fontStyle = FontStyles.Bold;
-            text.color = TextWhite;
-        }
+        TextMeshProUGUI musicValue = StyleVolumeRow(panel, slider, "MusicLabel", "MUSIC", "ValueLabel", 140f, fill, pip, Cyan);
+        TextMeshProUGUI effectsValue = StyleVolumeRow(panel, effects, "EffectsLabel", "EFFECTS", "EffectsValueLabel", 0f, fill, pip, Magenta);
+        Button back = EnsureBackButton(panel);
+        PlaceCentred(back.transform, 0f, -190f, 320f, 88f);
 
-        Transform slider = panel.Find("MusicVolumeSlider");
-        if (slider == null)
+        foreach (TimeClone.UI.MusicVolumeControl control in panel.root.GetComponentsInChildren<TimeClone.UI.MusicVolumeControl>(true))
         {
-            return;
-        }
-
-        // Thin chamfered track and fill with a glowing diamond handle, matching the clone pips.
-        // The background is centred with a fixed height; the fill stretches over the slider height.
-        float sliderHeight = ((RectTransform)slider).rect.height;
-        StyleTrack(slider.Find("Background"), fill, new Color(0.08f, 0.1f, 0.2f, 1f), TrackHeight);
-        StyleTrack(slider.Find("Fill Area/Fill"), fill, Cyan, TrackHeight - sliderHeight);
-        Transform handle = slider.Find("Handle Slide Area/Handle");
-        if (handle != null)
-        {
-            var image = handle.GetComponent<Image>();
-            image.sprite = pip;
-            image.type = Image.Type.Simple;
-            image.preserveAspect = true;
-            image.color = new Color(0.85f, 1f, 1f, 1f);
-            ((RectTransform)handle).sizeDelta = new Vector2(48f, -4f);
+            var serialized = new SerializedObject(control);
+            serialized.FindProperty("panelRoot").objectReferenceValue = panel.gameObject;
+            serialized.FindProperty("volumeSlider").objectReferenceValue = slider.GetComponent<Slider>();
+            serialized.FindProperty("valueLabel").objectReferenceValue = musicValue;
+            serialized.FindProperty("effectsSlider").objectReferenceValue = effects.GetComponent<Slider>();
+            serialized.FindProperty("effectsValueLabel").objectReferenceValue = effectsValue;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 
-    private const float TrackHeight = 14f;
+    private static TextMeshProUGUI StyleVolumeRow(Transform panel, Transform slider, string labelName, string label,
+        string valueName, float y, Sprite fill, Sprite pip, Color color)
+    {
+        const float RowWidth = 500f;
+        const float SliderHeight = 84f;
+        TextMeshProUGUI name = EnsureText(panel, labelName, label, 28f, TextWhite);
+        name.fontStyle = FontStyles.Bold;
+        name.characterSpacing = 6f;
+        name.alignment = TextAlignmentOptions.MidlineLeft;
+        PlaceCentred(name.transform, 0f, y, RowWidth, 40f);
+        TextMeshProUGUI value = EnsureText(panel, valueName, "100%", 28f, TextWhite);
+        value.fontStyle = FontStyles.Bold;
+        value.alignment = TextAlignmentOptions.MidlineRight;
+        PlaceCentred(value.transform, 0f, y, RowWidth, 40f);
+
+        PlaceCentred(slider, 0f, y - 58f, RowWidth, SliderHeight);
+        // Invisible, but it makes the whole slider area touchable instead of only the thin track and the handle.
+        Image touchArea = slider.GetComponent<Image>();
+        if (touchArea == null)
+        {
+            touchArea = slider.gameObject.AddComponent<Image>();
+        }
+
+        touchArea.color = Color.clear;
+        StyleTrack(slider.Find("Background"), fill, new Color(0.08f, 0.1f, 0.2f, 1f), TrackHeight);
+        StyleTrack(slider.Find("Fill Area/Fill"), fill, color, TrackHeight - SliderHeight);
+        var image = slider.Find("Handle Slide Area/Handle").GetComponent<Image>();
+        image.sprite = pip;
+        image.type = Image.Type.Simple;
+        image.preserveAspect = true;
+        image.color = new Color(0.85f, 1f, 1f, 1f);
+        ((RectTransform)image.transform).sizeDelta = new Vector2(80f, -4f);
+        return value;
+    }
+
+    /// <summary>The menu panel has a BACK button already; the pause menu gets a copy of its own RESUME button.</summary>
+    private static Button EnsureBackButton(Transform panel)
+    {
+        Transform existing = panel.Find("BackButton");
+        if (existing != null)
+        {
+            return existing.GetComponent<Button>();
+        }
+
+        var button = Object.Instantiate(panel.parent.Find("ResumeButton").gameObject, panel, false).GetComponent<Button>();
+        button.name = "BackButton";
+        var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+        label.name = "BackButton_Label";
+        label.text = "BACK";
+        for (int i = button.onClick.GetPersistentEventCount() - 1; i >= 0; i--)
+        {
+            UnityEditor.Events.UnityEventTools.RemovePersistentListener(button.onClick, i);
+        }
+
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(button.onClick,
+            panel.parent.Find("AudioButton").GetComponent<TimeClone.UI.MusicVolumeControl>().Hide);
+        return button;
+    }
+
+    private static void PlaceCentred(Transform target, float x, float y, float width, float height)
+    {
+        var rect = (RectTransform)target;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(x, y);
+        rect.sizeDelta = new Vector2(width, height);
+        rect.localScale = Vector3.one;
+    }
+
+    private const float TrackHeight = 20f;
 
     private static void StyleTrack(Transform track, Sprite fill, Color color, float heightDelta)
     {

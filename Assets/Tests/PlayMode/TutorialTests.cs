@@ -22,6 +22,8 @@ namespace TemporalEcho.Tests
         [SetUp]
         public void RememberTutorialProgress()
         {
+            // START continues from saved progress; every test here is a player without any.
+            ProgressFileScope.StartEmpty();
             hadCompletedKey = PlayerPrefs.HasKey(CompletedKey);
             originalCompleted = PlayerPrefs.GetInt(CompletedKey, 0);
         }

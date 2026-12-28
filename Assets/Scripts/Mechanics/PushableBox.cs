@@ -367,7 +367,7 @@ public class PushableBox : MonoBehaviour
             return;
         }
 
-        audioSource.PlayOneShot(clip, pushVolume);
+        audioSource.PlayOneShot(clip, pushVolume * TimeClone.Audio.SoundSettings.EffectsVolume);
     }
 
     private AudioClip GetNextPushClip()

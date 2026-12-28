@@ -170,7 +170,7 @@ MonoBehaviour:
   audioSource: {fileID: 88770383359488484}
   openClip: {fileID: 8300000, guid: 84f80750f0986344cb9e4680eae12f20, type: 3}
   closeClip: {fileID: 8300000, guid: bd77dd806a62f744a8f38011c1aeef35, type: 3}
-  audioVolume: 1
+  audioVolume: 0.35
 --- !u!82 &88770383359488484
 AudioSource:
   m_ObjectHideFlags: 0

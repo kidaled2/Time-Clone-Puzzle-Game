@@ -103,6 +103,65 @@ namespace TemporalEcho.Tests
             yield return WaitFor(() => SceneManager.GetActiveScene().buildIndex == 2, "Completion should still load the next level.");
         }
 
+        [UnityTest]
+        public IEnumerator BackButtonClosesOneThingAtATimeInALevel()
+        {
+            yield return LoadLevel(1);
+            GameObject panel = ButtonNamed("PauseButton").transform.root.Find("PauseMenuPanel").gameObject;
+            yield return Back();
+            Assert.That(panel.activeSelf, Is.True, "Back pauses the level");
+            Assert.That(Time.timeScale, Is.Zero);
+
+            GameObject audio = panel.transform.Find("PauseMenuCard/AudioSettingsPanel").gameObject;
+            ButtonNamed("AudioButton").onClick.Invoke();
+            Assert.That(audio.activeSelf, Is.True);
+            yield return Back();
+            Assert.That(audio.activeSelf, Is.False, "Back closes the audio panel first");
+            Assert.That(panel.activeSelf, Is.True);
+            yield return Back();
+            Assert.That(panel.activeSelf, Is.False, "Back resumes the level");
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+        }
+
+        [UnityTest]
+        public IEnumerator BackButtonLeavesTheLevelSelectScreen()
+        {
+            yield return LoadMenu();
+            Transform canvas = ButtonNamed("SelectLevelButton").transform.root;
+            ButtonNamed("SelectLevelButton").onClick.Invoke();
+            Assert.That(canvas.Find("LevelSelectPanel").gameObject.activeSelf, Is.True);
+            yield return Back();
+            Assert.That(canvas.Find("LevelSelectPanel").gameObject.activeSelf, Is.False);
+            Assert.That(canvas.Find("MainMenuPanel").gameObject.activeSelf, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchingToAnotherAppPausesTheLevel()
+        {
+            yield return LoadLevel(1);
+            GameObject manager = GameObject.Find("LevelResetManager");
+            manager.SendMessage("OnApplicationPause", true);
+            Assert.That(Time.timeScale, Is.Zero);
+            manager.SendMessage("OnApplicationPause", false);
+            Assert.That(Time.timeScale, Is.Zero, "The player resumes when ready");
+        }
+
+        private IEnumerator LoadMenu()
+        {
+            yield return SceneManager.LoadSceneAsync(0, LoadSceneMode.Single);
+            yield return null;
+            keyboard = InputSystem.AddDevice<Keyboard>();
+        }
+
+        private IEnumerator Back()
+        {
+            // Android's back gesture presses and releases inside one frame.
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            yield return null;
+        }
+
         private IEnumerator LoadLevel(int buildIndex)
         {
             yield return SceneManager.LoadSceneAsync(buildIndex, LoadSceneMode.Single);

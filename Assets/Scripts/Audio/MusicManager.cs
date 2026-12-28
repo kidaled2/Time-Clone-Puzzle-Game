@@ -8,8 +8,6 @@ namespace TimeClone.Audio
     {
         private const int MainMenuBuildIndex = 0;
         private const string MainMenuSceneName = "MainMenu";
-        private const string MusicVolumeKey = "MusicVolume";
-        private const float DefaultMusicVolume = 0.7f;
 
         public static MusicManager Instance { get; private set; }
 
@@ -23,9 +21,6 @@ namespace TimeClone.Audio
         [SerializeField] private AudioSource audioSource;
 
         private MusicTrack currentTrack = MusicTrack.None;
-        private float musicVolume = DefaultMusicVolume;
-
-        public float MusicVolume => musicVolume;
 
         private enum MusicTrack
         {
@@ -44,7 +39,6 @@ namespace TimeClone.Audio
 
             Instance = this;
             DontDestroyOnLoad(gameObject);
-            musicVolume = GetSavedMusicVolume();
 
             if (audioSource == null)
             {
@@ -69,17 +63,13 @@ namespace TimeClone.Audio
             }
         }
 
-        public void SetMusicVolume(float volume)
+        /// <summary>Applies the saved music volume to the playing track.</summary>
+        public static void RefreshVolume()
         {
-            musicVolume = Mathf.Clamp01(volume);
-            PlayerPrefs.SetFloat(MusicVolumeKey, musicVolume);
-            PlayerPrefs.Save();
-            ApplyCurrentVolume();
-        }
-
-        public static float GetSavedMusicVolume()
-        {
-            return Mathf.Clamp01(PlayerPrefs.GetFloat(MusicVolumeKey, DefaultMusicVolume));
+            if (Instance != null)
+            {
+                Instance.ApplyCurrentVolume();
+            }
         }
 
         public static void PlayMainMenuMusic(bool restart = true)
@@ -138,7 +128,7 @@ namespace TimeClone.Audio
         private float GetVolume(MusicTrack track)
         {
             float trackVolume = track == MusicTrack.MainMenu ? mainMenuVolume : gameplayVolume;
-            return Mathf.Clamp01(trackVolume * musicVolume);
+            return Mathf.Clamp01(trackVolume * SoundSettings.MusicVolume);
         }
 
         private void ApplyCurrentVolume()

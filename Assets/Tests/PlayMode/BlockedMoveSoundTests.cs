@@ -9,7 +9,7 @@ using UnityEngine.TestTools;
 namespace TemporalEcho.Tests
 {
     /// <summary>
-    /// A refused move plays a quiet bump. Level_16 starts at (0,-2) with the board edge below, a gap above and a
+    /// A refused move plays a bump. Level_16 starts at (0,-2) with the board edge below, a gap above and a
     /// closed door at (2,-2).
     /// </summary>
     public class BlockedMoveSoundTests : CampaignInputTestFixture
@@ -35,11 +35,12 @@ namespace TemporalEcho.Tests
         }
 
         [UnityTest]
-        public IEnumerator BumpIsQuieterThanAStep()
+        public IEnumerator BumpIsAboutAsLoudAsAStep()
         {
             yield return Load();
-            Assert.That(Loudest("bumpClips") * Field<float>("bumpVolume"),
-                Is.LessThan(Loudest("walkClips") * Field<float>("walkVolume") * 0.7f));
+            // The bump is shorter and lower than a step, so it needs a slightly higher peak to sound as loud.
+            float ratio = Loudest("bumpClips") * Field<float>("bumpVolume") / (Loudest("walkClips") * Field<float>("walkVolume"));
+            Assert.That(ratio, Is.InRange(0.8f, 1.8f));
         }
 
         private IEnumerator Load()

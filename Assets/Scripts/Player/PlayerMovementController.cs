@@ -42,7 +42,7 @@ namespace TimeClone.Player
         [SerializeField, Min(0.01f)] private float bumpDuration = 0.1f;
         [SerializeField] private AudioClip[] bumpClips;
         [Tooltip("Kept well below the walk volume: a refused move is a hint, not an event.")]
-        [SerializeField, Range(0f, 1f)] private float bumpVolume = 0.5f;
+        [SerializeField, Range(0f, 1f)] private float bumpVolume = 0.72f;
 
         private bool isMoving;
         private Coroutine moveRoutine;
@@ -189,8 +189,12 @@ namespace TimeClone.Player
 
             if (rb != null)
             {
-                rb.linearVelocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
+                if (!rb.isKinematic)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
+
                 rb.position = position;
                 rb.rotation = Quaternion.identity;
             }
@@ -858,7 +862,7 @@ namespace TimeClone.Player
             lastIndex = index;
             if (clips[index] != null)
             {
-                movementAudioSource.PlayOneShot(clips[index], volume);
+                movementAudioSource.PlayOneShot(clips[index], volume * TimeClone.Audio.SoundSettings.EffectsVolume);
             }
         }
 
