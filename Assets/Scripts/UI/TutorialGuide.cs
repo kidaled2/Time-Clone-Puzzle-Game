@@ -50,7 +50,7 @@ namespace TimeClone.UI
         [Header("Layout")]
         [SerializeField, Min(200f)] private float maxCardWidth = 1000f;
         [SerializeField, Min(0f)] private float margin = 16f;
-        [SerializeField] private Vector2 textPadding = new Vector2(50f, 28f);
+        [SerializeField] private Vector2 textPadding = new Vector2(50f, 36f);
         [SerializeField, Min(0.01f)] private float revealDuration = 0.25f;
 
         private bool useTouchPrompts;

@@ -28,7 +28,9 @@ public static class HudArtBuilder
 
     // Top-bar panel height and the inner margin kept clear between content and the neon frame.
     private const float TopBarHeight = 108f;
-    private const float ContentMargin = 20f;
+    private const float ContentMargin = 34f;
+    // Frame scale of the text cards: thin enough that two text rows stay clear of the neon line.
+    private const float CardFrameScale = 1.2f;
     private const float PauseStackLift = 94f;
 
     private static readonly Color Navy = new Color(0.02f, 0.03f, 0.08f, 0.84f);
@@ -169,8 +171,8 @@ public static class HudArtBuilder
             var text = timerTextTransform.GetComponent<TextMeshProUGUI>();
             var textRect = (RectTransform)timerTextTransform;
             Stretch(textRect);
-            textRect.offsetMin = new Vector2(20f, 0f);
-            textRect.offsetMax = new Vector2(-24f, 0f);
+            textRect.offsetMin = new Vector2(ContentMargin, 0f);
+            textRect.offsetMax = new Vector2(-ContentMargin, 0f);
             text.text = "90";
             text.enableAutoSizing = false;
             text.fontSize = 48f;
@@ -182,8 +184,8 @@ public static class HudArtBuilder
         TextMeshProUGUI label = EnsureText(panel, "TimerLabel", "TIME", 22f, LabelCyan);
         var labelRect = (RectTransform)label.transform;
         Stretch(labelRect);
-        labelRect.offsetMin = new Vector2(24f, 0f);
-        labelRect.offsetMax = new Vector2(-20f, 0f);
+        labelRect.offsetMin = new Vector2(ContentMargin, 0f);
+        labelRect.offsetMax = new Vector2(-ContentMargin, 0f);
         label.alignment = TextAlignmentOptions.MidlineLeft;
         label.characterSpacing = 10f;
 
@@ -226,11 +228,11 @@ public static class HudArtBuilder
             var labelRect = (RectTransform)label;
             // One row like the timer: label on the left, icons on the right, both vertically centred.
             Stretch(labelRect);
-            labelRect.offsetMin = new Vector2(ContentMargin + 6f, 0f);
+            labelRect.offsetMin = new Vector2(ContentMargin, 0f);
             labelRect.offsetMax = new Vector2(-ContentMargin, 0f);
-            text.fontSize = 22f;
+            text.fontSize = 20f;
             text.fontStyle = FontStyles.Bold;
-            text.characterSpacing = 6f;
+            text.characterSpacing = 4f;
             text.color = new Color(1f, 0.78f, 0.97f, 0.9f);
             text.alignment = TextAlignmentOptions.MidlineLeft;
         }
@@ -242,8 +244,7 @@ public static class HudArtBuilder
             rowRect.anchorMin = new Vector2(1f, 0f);
             rowRect.anchorMax = new Vector2(1f, 1f);
             rowRect.pivot = new Vector2(1f, 0.5f);
-            // The diamonds glow past their box, so they sit a little further from the frame than the label.
-            rowRect.anchoredPosition = new Vector2(-ContentMargin - 8f, 0f);
+            rowRect.anchoredPosition = new Vector2(-ContentMargin, 0f);
             rowRect.sizeDelta = new Vector2(90f, 0f);
             var layout = row.GetComponent<HorizontalLayoutGroup>();
             if (layout != null)
@@ -359,7 +360,7 @@ public static class HudArtBuilder
         card.anchoredPosition = Vector2.zero;
         card.sizeDelta = new Vector2(700f, 190f);
         card.GetComponent<Image>().raycastTarget = false;
-        StylePanel(card, frame, fill, ExitGreen, 0.8f);
+        StylePanel(card, frame, fill, ExitGreen, CardFrameScale);
         card.GetComponent<Image>().color = new Color(Navy.r, Navy.g, Navy.b, 0.92f);
 
         TextMeshProUGUI title = EnsureText(card, "Title", "LEVEL COMPLETE", 54f, new Color(0.78f, 1f, 0.86f, 1f));
@@ -407,6 +408,75 @@ public static class HudArtBuilder
         serialized.ApplyModifiedPropertiesWithoutUndo();
 
         root.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// Re-applies only the size and spacing of the framed texts in every level of the build, so nothing touches
+    /// its neon frame; other serialized HUD values stay untouched.
+    /// </summary>
+    [MenuItem("Temporal Echo/Art/Fix Text Margins (All Levels)")]
+    public static void FixTextMarginsAll()
+    {
+        Sprite frame = AssetDatabase.LoadAssetAtPath<Sprite>(FramePath);
+        Sprite fill = AssetDatabase.LoadAssetAtPath<Sprite>(FillPath);
+        foreach (string path in BackdropBuilder.LevelScenePaths())
+        {
+            var scene = EditorSceneManager.OpenScene(path);
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name == "GameCanvas")
+                {
+                    FixTextMargins(root.transform, frame, fill);
+                }
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+    }
+
+    private static void FixTextMargins(Transform canvas, Sprite frame, Sprite fill)
+    {
+        Transform safeArea = canvas.Find("SafeArea");
+        foreach (string panel in new[] { "TimerPanel/TimerText", "TimerPanel/TimerLabel", "CloneCounterPanel/CloneLabel" })
+        {
+            var rect = (RectTransform)safeArea.Find(panel);
+            rect.offsetMin = new Vector2(ContentMargin, 0f);
+            rect.offsetMax = new Vector2(-ContentMargin, 0f);
+        }
+
+        var cloneLabel = safeArea.Find("CloneCounterPanel/CloneLabel").GetComponent<TextMeshProUGUI>();
+        cloneLabel.fontSize = 20f;
+        cloneLabel.characterSpacing = 4f;
+        var icons = (RectTransform)safeArea.Find("CloneCounterPanel/IconRow");
+        icons.anchoredPosition = new Vector2(-ContentMargin, 0f);
+
+        BuildPlanningCard(canvas, (RectTransform)safeArea, frame, fill);
+        SetFrameScale(canvas.Find("LevelCompletePanel/Card"));
+        SetFrameScale(canvas.Find("TimeUpPanel/Card"));
+        SetFrameScale(safeArea.Find("TutorialHintCard"));
+
+        Transform audio = canvas.Find("PauseMenuPanel/PauseMenuCard/AudioSettingsPanel");
+        ((RectTransform)audio.Find("Title")).anchoredPosition = new Vector2(0f, 36f);
+        ((RectTransform)audio.Find("MusicVolumeSlider")).anchoredPosition = new Vector2(-35f, -22f);
+        ((RectTransform)audio.Find("ValueLabel")).anchoredPosition = new Vector2(174f, -22f);
+
+        var guide = Object.FindFirstObjectByType<TimeClone.UI.TutorialGuide>(FindObjectsInactive.Include);
+        if (guide != null)
+        {
+            var serialized = new SerializedObject(guide);
+            serialized.FindProperty("textPadding").vector2Value = new Vector2(50f, 36f);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+
+    private static void SetFrameScale(Transform card)
+    {
+        if (card != null)
+        {
+            card.GetComponent<Image>().pixelsPerUnitMultiplier = CardFrameScale;
+            card.Find("Frame").GetComponent<Image>().pixelsPerUnitMultiplier = CardFrameScale;
+        }
     }
 
     /// <summary>
@@ -464,11 +534,11 @@ public static class HudArtBuilder
             ? (RectTransform)existing
             : new GameObject("PlanningCard", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
         card.SetParent(safeArea, false);
-        Place(card, new Vector2(0.5f, 1f), new Vector2(0f, -32f - TopBarHeight - 24f), new Vector2(560f, 116f));
+        Place(card, new Vector2(0.5f, 1f), new Vector2(0f, -32f - TopBarHeight - 24f), new Vector2(560f, 132f));
         card.pivot = new Vector2(0.5f, 1f);
         card.localScale = Vector3.one;
         card.GetComponent<Image>().raycastTarget = false;
-        StylePanel(card, frame, fill, Cyan, 0.8f);
+        StylePanel(card, frame, fill, Cyan, CardFrameScale);
         card.GetComponent<Image>().color = new Color(Navy.r, Navy.g, Navy.b, 0.9f);
 
         var group = card.GetComponent<CanvasGroup>();
@@ -481,24 +551,24 @@ public static class HudArtBuilder
         group.interactable = false;
         group.blocksRaycasts = false;
 
-        TextMeshProUGUI title = EnsureText(card, "Title", "PLANNING PHASE", 30f, Cyan);
+        TextMeshProUGUI title = EnsureText(card, "Title", "PLANNING PHASE", 28f, Cyan);
         var titleRect = (RectTransform)title.transform;
         titleRect.anchorMin = new Vector2(0f, 1f);
         titleRect.anchorMax = new Vector2(1f, 1f);
         titleRect.pivot = new Vector2(0.5f, 1f);
-        titleRect.anchoredPosition = new Vector2(0f, -18f);
-        titleRect.sizeDelta = new Vector2(-40f, 40f);
+        titleRect.anchoredPosition = new Vector2(0f, -32f);
+        titleRect.sizeDelta = new Vector2(-80f, 34f);
         title.fontStyle = FontStyles.Bold;
         title.characterSpacing = 10f;
         title.alignment = TextAlignmentOptions.Center;
 
-        TextMeshProUGUI body = EnsureText(card, "Body", "Timer starts with your first move", 26f, TextWhite);
+        TextMeshProUGUI body = EnsureText(card, "Body", "Timer starts with your first move", 24f, TextWhite);
         var bodyRect = (RectTransform)body.transform;
         bodyRect.anchorMin = new Vector2(0f, 0f);
         bodyRect.anchorMax = new Vector2(1f, 0f);
         bodyRect.pivot = new Vector2(0.5f, 0f);
-        bodyRect.anchoredPosition = new Vector2(0f, 18f);
-        bodyRect.sizeDelta = new Vector2(-40f, 38f);
+        bodyRect.anchoredPosition = new Vector2(0f, 34f);
+        bodyRect.sizeDelta = new Vector2(-80f, 30f);
         body.characterSpacing = 2f;
         body.alignment = TextAlignmentOptions.Center;
 
@@ -556,7 +626,7 @@ public static class HudArtBuilder
         card.anchoredPosition = Vector2.zero;
         card.sizeDelta = new Vector2(700f, 200f);
         card.GetComponent<Image>().raycastTarget = false;
-        StylePanel(card, frame, fill, failRed, 0.8f);
+        StylePanel(card, frame, fill, failRed, CardFrameScale);
         card.GetComponent<Image>().color = new Color(Navy.r, Navy.g, Navy.b, 0.95f);
 
         TextMeshProUGUI title = EnsureText(card, "Title", "TIME'S UP", 60f, new Color(1f, 0.78f, 0.78f, 1f));
@@ -620,7 +690,7 @@ public static class HudArtBuilder
         card.sizeDelta = new Vector2(1000f, 160f);
         card.localScale = Vector3.one;
         card.GetComponent<Image>().raycastTarget = false;
-        StylePanel(card, frame, fill, Cyan, 0.8f);
+        StylePanel(card, frame, fill, Cyan, CardFrameScale);
         card.GetComponent<Image>().color = new Color(Navy.r, Navy.g, Navy.b, 0.9f);
 
         var group = card.GetComponent<CanvasGroup>();
@@ -673,19 +743,19 @@ public static class HudArtBuilder
             Transform levelTitle = panel.Find("Title");
             if (levelTitle != null)
             {
-                ((RectTransform)levelTitle).anchoredPosition = new Vector2(0f, 88f - 26f - 17f);
+                ((RectTransform)levelTitle).anchoredPosition = new Vector2(0f, 36f);
             }
 
             Transform levelSlider = panel.Find("MusicVolumeSlider");
             if (levelSlider != null)
             {
-                ((RectTransform)levelSlider).anchoredPosition = new Vector2(-35f, -18f);
+                ((RectTransform)levelSlider).anchoredPosition = new Vector2(-35f, -22f);
             }
 
             Transform levelValue = panel.Find("ValueLabel");
             if (levelValue != null)
             {
-                ((RectTransform)levelValue).anchoredPosition = new Vector2(174f, -18f);
+                ((RectTransform)levelValue).anchoredPosition = new Vector2(174f, -22f);
             }
         }
 

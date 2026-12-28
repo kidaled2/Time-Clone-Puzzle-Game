@@ -59,8 +59,10 @@ public sealed class PlanningPhaseUI : MonoBehaviour
 
         if (cardGroup != null)
         {
-            float target = planning ? 1f : 0f;
-            float duration = planning ? fadeInDuration : fadeOutDuration;
+            // Hidden while paused, so it never sticks out from behind the pause card.
+            bool showCard = planning && Time.timeScale > 0f;
+            float target = showCard ? 1f : 0f;
+            float duration = showCard ? fadeInDuration : fadeOutDuration;
             cardGroup.alpha = Mathf.MoveTowards(cardGroup.alpha, target, Time.unscaledDeltaTime / duration);
         }
 
