@@ -1,6 +1,11 @@
 using System.Collections;
 using UnityEngine;
 
+/// <summary>
+/// One-cell barrier that rises out of a flush threshold. Opening sinks the whole barrier into the floor, so an open
+/// door leaves nothing in the cell that an actor, a box or a neighbouring wall could cut through.
+/// The collider toggles at once; the motion is visual only.
+/// </summary>
 public class SlidingDoor : MonoBehaviour
 {
     [Header("Visual Variant")]
@@ -9,14 +14,15 @@ public class SlidingDoor : MonoBehaviour
     [SerializeField] private MeshRenderer[] accentRenderers;
     [SerializeField] private MeshRenderer[] frameRenderers;
 
-    [Header("Door Panels")]
-    [SerializeField] private Transform leftPanel;
-    [SerializeField] private Transform rightPanel;
+    [Header("Barrier")]
+    [Tooltip("Parent of every part above the floor. Its pivot lies on the floor, so scaling y sinks the barrier.")]
+    [SerializeField] private Transform barrier;
+    [SerializeField, Min(0f)] private float barrierHeight = 0.86f;
 
     [Header("Settings")]
     [SerializeField] private float slideDuration = 0.4f;
-    [SerializeField] private float openOffset = 0.86f;
-    [SerializeField] private float openPanelWidthMultiplier = 0.16f;
+    [Tooltip("Share of the barrier height left above the floor when open.")]
+    [SerializeField, Range(0.001f, 1f)] private float openHeightScale = 0.1f;
 
     [Header("Audio")]
     [SerializeField] private AudioSource audioSource;
@@ -24,44 +30,20 @@ public class SlidingDoor : MonoBehaviour
     [SerializeField] private AudioClip closeClip;
     [SerializeField] private float audioVolume = 1f;
 
-    private Vector3 leftClosed;
-    private Vector3 rightClosed;
-    private Vector3 leftClosedScale;
-    private Vector3 rightClosedScale;
     private bool isOpen;
     private Coroutine slideCoroutine;
     private BoxCollider doorCollider;
 
+    /// <summary>Current top of the barrier in door-local space; timer strips and beam bars ride on it.</summary>
+    public float TopLocalY => barrier != null
+        ? barrier.localPosition.y + barrierHeight * barrier.localScale.y
+        : 0f;
+
     private void Awake()
     {
-        if (leftPanel == null)
+        if (barrier == null)
         {
-            Transform foundLeft = transform.Find("Door_Left");
-            if (foundLeft != null)
-            {
-                leftPanel = foundLeft;
-            }
-        }
-
-        if (rightPanel == null)
-        {
-            Transform foundRight = transform.Find("Door_Right");
-            if (foundRight != null)
-            {
-                rightPanel = foundRight;
-            }
-        }
-
-        if (leftPanel != null)
-        {
-            leftClosed = leftPanel.localPosition;
-            leftClosedScale = leftPanel.localScale;
-        }
-
-        if (rightPanel != null)
-        {
-            rightClosed = rightPanel.localPosition;
-            rightClosedScale = rightPanel.localScale;
+            barrier = transform.Find("Barrier");
         }
 
         if (audioSource == null)
@@ -116,18 +98,7 @@ public class SlidingDoor : MonoBehaviour
 
         PlayClip(openClip);
 
-        if (leftPanel == null || rightPanel == null)
-        {
-            return;
-        }
-
-        slideCoroutine = StartCoroutine(Slide(
-            leftPanel,
-            new Vector3(-openOffset, leftClosed.y, leftClosed.z),
-            GetOpenScale(leftClosedScale),
-            rightPanel,
-            new Vector3(openOffset, rightClosed.y, rightClosed.z),
-            GetOpenScale(rightClosedScale)));
+        SlideTo(openHeightScale);
     }
 
     /// <summary>
@@ -154,50 +125,36 @@ public class SlidingDoor : MonoBehaviour
 
         PlayClip(closeClip);
 
-        if (leftPanel == null || rightPanel == null)
-        {
-            return;
-        }
-
-        slideCoroutine = StartCoroutine(Slide(
-            leftPanel, leftClosed, leftClosedScale,
-            rightPanel, rightClosed, rightClosedScale));
+        SlideTo(1f);
     }
 
-    private IEnumerator Slide(
-        Transform lPanel, Vector3 lTarget, Vector3 lTargetScale,
-        Transform rPanel, Vector3 rTarget, Vector3 rTargetScale)
+    private void SlideTo(float heightScale)
+    {
+        if (barrier != null)
+        {
+            slideCoroutine = StartCoroutine(Slide(heightScale));
+        }
+    }
+
+    private IEnumerator Slide(float target)
     {
         float elapsed = 0f;
-        Vector3 lStart = lPanel.localPosition;
-        Vector3 rStart = rPanel.localPosition;
-        Vector3 lStartScale = lPanel.localScale;
-        Vector3 rStartScale = rPanel.localScale;
-
+        float start = barrier.localScale.y;
         while (elapsed < slideDuration)
         {
             elapsed += Time.deltaTime;
             float t = Mathf.SmoothStep(0f, 1f, elapsed / Mathf.Max(0.0001f, slideDuration));
-            lPanel.localPosition = Vector3.Lerp(lStart, lTarget, t);
-            rPanel.localPosition = Vector3.Lerp(rStart, rTarget, t);
-            lPanel.localScale = Vector3.Lerp(lStartScale, lTargetScale, t);
-            rPanel.localScale = Vector3.Lerp(rStartScale, rTargetScale, t);
+            SetHeightScale(Mathf.Lerp(start, target, t));
             yield return null;
         }
 
-        lPanel.localPosition = lTarget;
-        rPanel.localPosition = rTarget;
-        lPanel.localScale = lTargetScale;
-        rPanel.localScale = rTargetScale;
+        SetHeightScale(target);
         slideCoroutine = null;
     }
 
-    private Vector3 GetOpenScale(Vector3 closedScale)
+    private void SetHeightScale(float heightScale)
     {
-        return new Vector3(
-            closedScale.x * Mathf.Clamp01(openPanelWidthMultiplier),
-            closedScale.y,
-            closedScale.z);
+        barrier.localScale = new Vector3(1f, heightScale, 1f);
     }
 
     private void CacheRenderers()
@@ -290,16 +247,9 @@ public class SlidingDoor : MonoBehaviour
         isOpen = false;
         ApplyVisuals();
 
-        if (leftPanel != null)
+        if (barrier != null)
         {
-            leftPanel.localPosition = leftClosed;
-            leftPanel.localScale = leftClosedScale;
-        }
-
-        if (rightPanel != null)
-        {
-            rightPanel.localPosition = rightClosed;
-            rightPanel.localScale = rightClosedScale;
+            SetHeightScale(1f);
         }
 
         if (doorCollider != null)

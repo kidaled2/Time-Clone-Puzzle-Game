@@ -71,8 +71,8 @@ Renk ailesi: cyan, magenta, amber **[kod: MechanicColorVariant]**. Yeni renk yok
 
 | Durum | Anahtar | Kapı |
 |---|---|---|
-| **Idle** | Kare taban üstünde **yuvarlak, yükseltilmiş düğme**. Kare, gömülen plakadan şekliyle ayrılır. Düğmenin çevresinde 8 dilimli halka **içi boş** çizgilerle durur. Düğme üstünde tek bir saat ibresi kazıması "12"yi gösterir. | Kapalı panel, mevcut görünüm **[kod]**. Lentoda 8 çentikli **boş sayaç şeridi** durur. Bu şerit, zamanlı kapıyı plaka kapısından şekliyle ayırır. |
-| **Open** | Düğme gömülür (`pressDepth` benzeri). 8 dilimin hepsi dolar. Dilimler saat yönünde birer birer söner (N/8 sn'de bir). İbre bir tur döner. | Paneller açılır **[kod]**. Lento şeridi doluyla başlar ve anahtarla aynı anda, aynı çentiklerle kısalır. Hareket, anahtarla kapıyı renksiz de eşler. |
+| **Idle** | Kare taban üstünde **yuvarlak, yükseltilmiş düğme**. Kare, gömülen plakadan şekliyle ayrılır. Düğmenin çevresinde 8 dilimli halka **içi boş** çizgilerle durur. Düğme üstünde tek bir saat ibresi kazıması "12"yi gösterir. | Kapalı panel, mevcut görünüm **[kod]**. Kapının üst kenarında 8 çentikli **boş sayaç şeridi** durur. Bu şerit, zamanlı kapıyı plaka kapısından şekliyle ayırır. |
+| **Open** | Düğme gömülür (`pressDepth` benzeri). 8 dilimin hepsi dolar. Dilimler saat yönünde birer birer söner (N/8 sn'de bir). İbre bir tur döner. | Paneller açılır **[kod]**. Üst kenar şeridi doluyla başlar ve anahtarla aynı anda, aynı çentiklerle kısalır. Hareket, anahtarla kapıyı renksiz de eşler. |
 | **Uyarı** (son 1,0 sn; N < 2 ise son N/2 sn) | Kalan dilimler 4 Hz yanıp söner. Halka %6 nabız atar. | Şerit yanıp söner. Paneller uyarının başında bir kez kısa bir titreme yapar (≤ 0,03 birim). |
 | **Holding** | Halka boş. Düğme gömülü kalır. | Şerit boş. Çerçeve yavaş nabız atar: "içeride biri var". Hücre boşalınca 0,15 sn sonra normal kapanma kayması **[kod: slideDuration 0,4]**. |
 | **Kapanma** | Düğme yükselir (0,2 sn). | Paneller kayarak kapanır. Mevcut ses ve VFX kullanılır. |

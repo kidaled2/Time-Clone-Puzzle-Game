@@ -113,7 +113,7 @@ Tur 2'de üç iş vardır: ışını tut, plakayı tut, iki kapıdan geç. Geçe
 - 2. yanlış denemede oyuncu (−2,−1)'de kalır. Kapı, ışından iniş adımının kabulünden ≤ 2 kare sonra kapalıdır.
 - Kutu ışındayken oyuncu uzaklaşsa da cyan kapı açık kalır (3 sn yoklama).
 - Portre 1080×2340 ve yatay 1280×720'de iki direk, ışın, kutu, iki kapı, plaka ve çıkış güvenli alanda görünür. Dünya kadrajı ~9,9 birimdir.
-- Gri tonlamada ışının sağlam ya da kesik olduğu uzunluk ve kıvılcımdan okunur. Işın kapısı lento çubuğuyla plaka kapısından ayrılır.
+- Gri tonlamada ışının sağlam ya da kesik olduğu uzunluk ve kıvılcımdan okunur. Işın kapısı üst kenar çubuğuyla plaka kapısından ayrılır.
 
 ### Test listesi (`LevelTwentyTwoTests`)
 

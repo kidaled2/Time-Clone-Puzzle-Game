@@ -25,7 +25,7 @@ W = +Z, S = −Z, A = −X, D = +X. Hücreler (x, z). Tahta merkezi (0,0).
 
 - `S` başlangıç (0,−2). `E` çıkış (3,−2), yeşil. Komşuları: kapı (2,−2) ve boşluk (3,−1). Çıkışa yalnız kapıdan girilir.
 - `T` turkuaz zamanlı anahtar `CyanSwitch` (−3,2), `switchId = Switch_1`, **N = 2,0 sn**. Kuzey şeridinin çıkmaz ucundadır.
-- `[c]` turkuaz zamanlı kapı `CyanDoor` (2,−2), `SlidingDoor`, anahtarın `pairedDoor`'u. Lentosunda sayaç şeridi vardır.
+- `[c]` turkuaz zamanlı kapı `CyanDoor` (2,−2), `SlidingDoor`, anahtarın `pairedDoor`'u. Kapının üst kenarında sayaç şeridi vardır.
 - `.` zemin. `~` sabit boşluk (L13 görünümü, Wall engelleyicisi **[kod: LEVEL_14 notu]**). Tahta kenarında görünmez duvar.
 - **Mesafeler:** S→T 19 adım (`A×3 W×2 D×6 W×2 A×6`). T→kapı 21 adım (kapı girişi 21. adım). S→kapı 2 adım.
 
@@ -92,7 +92,7 @@ yield return Move(Key.D);
 - Klavye ve dokunmatik (kaydırma ve ekrandaki CLONE) ile tam çözüm Level_17'ye geçer.
 - Yarış denemesinde oyuncu (1,−2)'de kalır ve kapı collider'ı açıktır (kapı kapalı).
 - Kamera 45°/−45°/0 **[kod: kural]**. `OrthographicBoardFraming.minimumWidth` **9,4** (L15 değeri **[kod]**; 7×5'in köşegen izdüşümü (7+5)/√2 ≈ 8,5 + pay). 9:19,5 portrede ve 16:9 yatayda anahtar, kapı, çıkış ve üç şerit güvenli alanda görünür.
-- Gri tonlamada anahtar yuvarlak düğme ve dilimli halkasıyla, kapı lento şeridiyle okunur. Halka ile şeridin aynı anda boşalması ikisini renksiz eşler.
+- Gri tonlamada anahtar yuvarlak düğme ve dilimli halkasıyla, kapı üst kenar şeridiyle okunur. Halka ile şeridin aynı anda boşalması ikisini renksiz eşler.
 
 ### Test listesi (`LevelSixteenTests`)
 
@@ -110,7 +110,7 @@ yield return Move(Key.D);
 - Build sırası: `Level_16` indeks **17** **[kod: CLAUDE.md §2]**. Zincir L15 → L16 → L17 → L18 → MainMenu.
 - Diorama tabanı, motes ve HUD yalnız yeni sahnelere eklenir. Numara işareti ve sarı çerçeve yok.
 
-**visual-artist:** `TimedSwitchBuilder` ile anahtar prefab'ı ve zamanlı kapı varyantı (lento şeridi) kurulur. V1: bu sahnede bir yatay ve bir portre görüntü alınır.
+**visual-artist:** `TimedSwitchBuilder` ile anahtar prefab'ı ve zamanlı kapı varyantı (üst kenar şeridi) kurulur. V1: bu sahnede bir yatay ve bir portre görüntü alınır.
 
 ## Riskler ve açık sorular
 

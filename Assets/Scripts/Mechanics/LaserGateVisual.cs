@@ -4,11 +4,11 @@ using UnityEngine;
 /// Presentation for <see cref="LaserGate"/>; reads the gate every frame and never changes gameplay.
 /// Intact: a thin bright core with a soft halo runs from the emitter lens to the receiver lens, short dashes slide
 /// along it from emitter to receiver, the receiver lens glows and its four crown teeth sit dim. On the paired door
-/// lintel a dim "beam bar" (a line with a dot at each end) marks it as a beam door.
+/// top a dim "beam bar" (a line with a dot at each end) marks it as a beam door.
 /// Cut: the beam shortens to the emitter-side face of the nearest cutter with a spark there; the rest is not drawn.
-/// The receiver lens goes dark and its crown lights and bobs; the lintel bar splits into two lit halves.
-/// Holding: whole beam, lit lens, blinking crown, split lintel bar pulsing slowly.
-/// Materials are shared per colour variant and swapped, never instantiated; the lintel bar is created once at start.
+/// The receiver lens goes dark and its crown lights and bobs; the door bar splits into two lit halves.
+/// Holding: whole beam, lit lens, blinking crown, split door bar pulsing slowly.
+/// Materials are shared per colour variant and swapped, never instantiated; the door bar is created once at start.
 /// Nothing is allocated per frame. The posts are oriented and the beam is laid out by <see cref="Layout"/>, which the
 /// scene authoring also calls in edit mode so the scene view shows the whole beam.
 /// </summary>
@@ -34,14 +34,13 @@ public class LaserGateVisual : MonoBehaviour
     [SerializeField] private Material[] dimMaterials;
     [SerializeField] private Material[] haloMaterials;
 
-    [Header("Door Lintel Bar")]
+    [Header("Door Bar")]
     [SerializeField] private Mesh lintelBarMesh;
     [SerializeField] private Mesh lintelDotMesh;
     [Tooltip("Bar and dot baked into one mesh per half (one renderer per half). Falls back to bar + dot when empty.")]
     [SerializeField] private Mesh lintelHalfMesh;
-    [SerializeField] private Vector3 lintelLocalPosition = new Vector3(0f, 0.5f, 0f);
-    [SerializeField] private float lintelHalfLength = 0.5f;
-    [SerializeField] private float lintelSplitOffset = 0.32f;
+    [SerializeField] private float lintelHalfLength = 0.32f;
+    [SerializeField] private float lintelSplitOffset = 0.1f;
 
     [Header("Geometry")]
     [Tooltip("Distance from a post centre to its lens face, along the beam.")]
@@ -77,6 +76,8 @@ public class LaserGateVisual : MonoBehaviour
     private Renderer[] crownTeeth;
     private bool receiverLensLit = true;
     private int crownMode = -1;
+    private SlidingDoor lintelDoor;
+    private Transform lintelRoot;
     private Transform lintelLeft;
     private Transform lintelRight;
     private Renderer[] lintelRenderers;
@@ -318,6 +319,7 @@ public class LaserGateVisual : MonoBehaviour
             return;
         }
 
+        lintelRoot.localPosition = new Vector3(0f, lintelDoor.TopLocalY, 0f);
         float split = state == LaserGate.GateState.Intact ? 0f : 1f;
         lintelShown = snap ? split : Mathf.MoveTowards(lintelShown, split, deltaTime / Mathf.Max(0.001f, lintelTime));
         float offset = lintelHalfLength * 0.5f + lintelSplitOffset * lintelShown;
@@ -374,7 +376,7 @@ public class LaserGateVisual : MonoBehaviour
         }
     }
 
-    /// <summary>Two halves (a bar with a dot at its outer end) on top of the paired door's lintel; created once.</summary>
+    /// <summary>Two halves (a bar with a dot at its outer end) on top of the paired door, sinking with it; created once.</summary>
     private void BuildLintelBar()
     {
         SlidingDoor door = gate != null ? gate.PairedDoor : null;
@@ -386,7 +388,9 @@ public class LaserGateVisual : MonoBehaviour
         // Names avoid "Door_", "Accent", "Frame" and "Pocket": SlidingDoor tints children by name.
         Transform root = new GameObject("BeamBar").transform;
         root.SetParent(door.transform, false);
-        root.localPosition = lintelLocalPosition;
+        root.localPosition = new Vector3(0f, door.TopLocalY, 0f);
+        lintelRoot = root;
+        lintelDoor = door;
         bool merged = lintelHalfMesh != null;
         lintelRenderers = new Renderer[merged ? 2 : 4];
         lintelLeft = CreateHalf(root, "BeamBar_L", 0, merged);

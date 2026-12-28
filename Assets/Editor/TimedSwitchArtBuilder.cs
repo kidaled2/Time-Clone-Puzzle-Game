@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 /// <summary>
 /// Builds the timed-switch art: a bevelled square base, a lathed round button, a tapered needle engraving, one
-/// annular ring-segment mesh (rotated eight times), the notched lintel strip for the paired door, the shared
+/// annular ring-segment mesh (rotated eight times), the notched door strip for the paired door, the shared
 /// per-variant materials (cyan/magenta/amber segment lit/dim and button) and the prefab wiring. The prefab carries
 /// the cyan materials so it reads correctly in edit mode; TimedSwitchVisual picks the variant at runtime.
 /// Safe to re-run; it overwrites its own generated assets and keeps existing GUIDs and child objects.
@@ -37,8 +37,8 @@ public static class TimedSwitchArtBuilder
     private const float PressDepth = 0.07f;
     private const float NeedleLength = 0.22f;
 
-    // Lintel strip (door local space; the lintel top is at y = 0.5, the door spans x -1.1..1.1, depth 0.24).
-    private const float StripLength = 1.6f;
+    // Door strip: rides on top of the one-cell barrier (SlidingDoor.TopLocalY), so it must stay under one unit long.
+    private const float StripLength = 0.8f;
     private const int StripNotches = 8;
 
     private static readonly Color NeedleColor = new Color(0.92f, 0.96f, 1f, 1f);
@@ -170,7 +170,6 @@ public static class TimedSwitchArtBuilder
             serialized.FindProperty("stripHousingMesh").objectReferenceValue = housingMesh;
             serialized.FindProperty("stripFillMesh").objectReferenceValue = fillMesh;
             serialized.FindProperty("stripHousingMaterial").objectReferenceValue = frame;
-            serialized.FindProperty("stripLocalPosition").vector3Value = new Vector3(0f, 0.5f, 0f);
             serialized.FindProperty("stripFillStartX").floatValue = -StripLength * 0.5f;
             serialized.FindProperty("pressDepth").floatValue = PressDepth;
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -355,19 +354,19 @@ public static class TimedSwitchArtBuilder
     }
 
     /// <summary>
-    /// Lintel strip housing: a low dark tray with raised end caps and seven divider ticks, so the strip reads as
-    /// eight notches even when empty (this shape marks a timed door). Origin on the lintel top centre.
+    /// Door strip housing: a low dark tray with raised end caps and seven divider ticks, so the strip reads as
+    /// eight notches even when empty (this shape marks a timed door). Origin on the door top centre.
     /// </summary>
     private static Mesh BuildStripHousing(string name)
     {
         var parts = new List<CombineInstance>();
-        AddBox(parts, new Vector3(0f, 0.015f, 0f), new Vector3(StripLength + 0.12f, 0.03f, 0.2f), 0.01f);
+        AddBox(parts, new Vector3(0f, 0.015f, 0f), new Vector3(StripLength + 0.08f, 0.03f, 0.2f), 0.01f);
         float notch = StripLength / StripNotches;
         for (int k = 0; k <= StripNotches; k++)
         {
             bool end = k == 0 || k == StripNotches;
             float x = -StripLength * 0.5f + k * notch;
-            var size = end ? new Vector3(0.05f, 0.05f, 0.2f) : new Vector3(0.03f, 0.04f, 0.17f);
+            var size = end ? new Vector3(0.04f, 0.05f, 0.2f) : new Vector3(0.02f, 0.04f, 0.17f);
             AddBox(parts, new Vector3(x, 0.03f + size.y * 0.5f, 0f), size, 0.006f);
         }
 

@@ -53,21 +53,57 @@ public static class MechanicArtBuilder
         AssetDatabase.SaveAssets();
     }
 
+    /// <summary>Rebuilds only the door meshes and prefab from the panel texture already on disk.</summary>
+    [MenuItem("Temporal Echo/Art/Build Door Art")]
+    public static void BuildDoorOnly()
+    {
+        var panel = AssetDatabase.LoadAssetAtPath<Texture2D>(TextureFolder + "/Door_Panel.png");
+        if (panel == null)
+        {
+            Debug.LogError("Build Door Art: run Build Mechanic Art once to create the panel texture.");
+            return;
+        }
+
+        BuildDoor(panel);
+        AssetDatabase.SaveAssets();
+    }
+
+    /// <summary>
+    /// One-cell door (local x and z within +-0.49). The base is at y = -0.5; the ground tiles top out 0.05 above it. Everything above the floor sits under "Barrier",
+    /// whose pivot is on the floor: SlidingDoor sinks it to open. Only flush accent lines stay on the floor.
+    /// </summary>
     private static void BuildDoor(Texture2D panelTexture)
     {
-        var frameParts = new List<(Vector3 position, Vector3 size)>
+        // Barrier parts, y measured from the floor.
+        Mesh posts = CombineBevelBoxes("DoorFrameBevel", new List<(Vector3 position, Vector3 size)>
         {
-            (new Vector3(-1.04f, 0f, 0f), new Vector3(0.14f, 1f, 0.24f)),
-            (new Vector3(1.04f, 0f, 0f), new Vector3(0.14f, 1f, 0.24f)),
-            (new Vector3(0f, 0.44f, 0f), new Vector3(2.18f, 0.12f, 0.24f)),
-            (new Vector3(0f, -0.44f, 0f), new Vector3(2.18f, 0.12f, 0.24f)),
-            (new Vector3(-0.92f, 0f, -0.07f), new Vector3(0.28f, 0.74f, 0.1f)),
-            (new Vector3(0.92f, 0f, -0.07f), new Vector3(0.28f, 0.74f, 0.1f))
-        };
-        Mesh frame = CombineBevelBoxes("DoorFrameBevel", frameParts, 0.025f);
-        Mesh panel = EnvironmentArtBuilder.BuildBevelBox("DoorPanelBevel", new Vector3(0.92f, 0.76f, 0.14f), 0.025f, new Vector3(0.92f, 0.76f, 0.14f));
-        frame = SaveMesh(frame, MeshFolder + "/DoorFrameBevel.asset");
+            (new Vector3(-0.435f, 0.41f, 0f), new Vector3(0.1f, 0.82f, 0.24f)),
+            (new Vector3(0.435f, 0.41f, 0f), new Vector3(0.1f, 0.82f, 0.24f)),
+            (new Vector3(0f, 0.05f, 0f), new Vector3(0.78f, 0.1f, 0.2f)),
+            (new Vector3(0f, 0.785f, 0f), new Vector3(0.78f, 0.07f, 0.2f))
+        }, 0.02f);
+        Mesh panel = CombineBevelBoxes("DoorPanelBevel", new List<(Vector3 position, Vector3 size)>
+        {
+            (new Vector3(-0.194f, 0.425f, 0f), new Vector3(0.376f, 0.65f, 0.12f)),
+            (new Vector3(0.194f, 0.425f, 0f), new Vector3(0.376f, 0.65f, 0.12f))
+        }, 0.02f);
+        Mesh trim = CombineBevelBoxes("SlidingDoorAccent", new List<(Vector3 position, Vector3 size)>
+        {
+            (new Vector3(0f, 0.84f, 0f), new Vector3(0.96f, 0.04f, 0.1f)),
+            (new Vector3(-0.435f, 0.435f, 0f), new Vector3(0.05f, 0.71f, 0.26f)),
+            (new Vector3(0.435f, 0.435f, 0f), new Vector3(0.05f, 0.71f, 0.26f)),
+            (new Vector3(0f, 0.77f, 0f), new Vector3(0.82f, 0.045f, 0.22f)),
+            (new Vector3(0f, 0.1f, 0f), new Vector3(0.82f, 0.045f, 0.22f))
+        }, 0.008f);
+        Mesh threshold = CombineBevelBoxes("DoorThreshold", new List<(Vector3 position, Vector3 size)>
+        {
+            (new Vector3(0f, 0.042f, -0.17f), new Vector3(0.94f, 0.084f, 0.035f)),
+            (new Vector3(0f, 0.042f, 0.17f), new Vector3(0.94f, 0.084f, 0.035f))
+        }, 0.004f);
+        posts = SaveMesh(posts, MeshFolder + "/DoorFrameBevel.asset");
         panel = SaveMesh(panel, MeshFolder + "/DoorPanelBevel.asset");
+        trim = SaveMesh(trim, MeshFolder + "/SlidingDoorAccent.asset");
+        threshold = SaveMesh(threshold, MeshFolder + "/DoorThreshold.asset");
 
         Material panelMaterial = CreateOrLoad(MaterialFolder + "/Mechanic_DoorPanel.mat", AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/Mechanic_Panel.mat"));
         panelMaterial.SetTexture("_BaseMap", panelTexture);
@@ -81,16 +117,66 @@ public static class MechanicArtBuilder
         EnableEmission(AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/Mechanic_Accent.mat"));
 
         GameObject root = PrefabUtility.LoadPrefabContents(DoorPrefab);
-        root.transform.Find("Frame_Merged").GetComponent<MeshFilter>().sharedMesh = frame;
-        foreach (string name in new[] { "Door_Left", "Door_Right" })
+        Material frameMaterial = FindPartMaterial(root, "Frame_Merged", "Frame_Posts");
+        Material accentMaterial = FindPartMaterial(root, "Accent_Merged", "Accent_Trim");
+        for (int i = root.transform.childCount - 1; i >= 0; i--)
         {
-            Transform door = root.transform.Find(name);
-            door.GetComponent<MeshFilter>().sharedMesh = panel;
-            door.GetComponent<MeshRenderer>().sharedMaterial = panelMaterial;
+            Object.DestroyImmediate(root.transform.GetChild(i).gameObject);
         }
+
+        Transform barrier = new GameObject("Barrier").transform;
+        barrier.SetParent(root.transform, false);
+        barrier.localPosition = new Vector3(0f, -0.5f, 0f);
+        MeshRenderer panelRenderer = CreateDoorPart(barrier, "Door_Panel", panel, panelMaterial, true);
+        MeshRenderer frameRenderer = CreateDoorPart(barrier, "Frame_Posts", posts, frameMaterial, true);
+        MeshRenderer trimRenderer = CreateDoorPart(barrier, "Accent_Trim", trim, accentMaterial, false);
+        MeshRenderer thresholdRenderer = CreateDoorPart(root.transform, "Accent_Threshold", threshold, accentMaterial, false);
+        thresholdRenderer.transform.localPosition = new Vector3(0f, -0.5f, 0f);
+
+        var serialized = new SerializedObject(root.GetComponent<SlidingDoor>());
+        serialized.FindProperty("barrier").objectReferenceValue = barrier;
+        serialized.FindProperty("barrierHeight").floatValue = 0.86f;
+        serialized.FindProperty("openHeightScale").floatValue = 0.1f;
+        SetRenderers(serialized.FindProperty("panelRenderers"), panelRenderer);
+        SetRenderers(serialized.FindProperty("accentRenderers"), trimRenderer, thresholdRenderer);
+        SetRenderers(serialized.FindProperty("frameRenderers"), frameRenderer);
+        serialized.ApplyModifiedPropertiesWithoutUndo();
 
         PrefabUtility.SaveAsPrefabAsset(root, DoorPrefab);
         PrefabUtility.UnloadPrefabContents(root);
+    }
+
+    private static Material FindPartMaterial(GameObject root, params string[] names)
+    {
+        foreach (MeshRenderer renderer in root.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (System.Array.IndexOf(names, renderer.name) >= 0)
+            {
+                return renderer.sharedMaterial;
+            }
+        }
+
+        throw new System.InvalidOperationException("Door prefab has no part named " + string.Join(" or ", names));
+    }
+
+    private static MeshRenderer CreateDoorPart(Transform parent, string name, Mesh mesh, Material material, bool castShadows)
+    {
+        var part = new GameObject(name);
+        part.transform.SetParent(parent, false);
+        part.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var renderer = part.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+        return renderer;
+    }
+
+    private static void SetRenderers(SerializedProperty array, params MeshRenderer[] renderers)
+    {
+        array.arraySize = renderers.Length;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            array.GetArrayElementAtIndex(i).objectReferenceValue = renderers[i];
+        }
     }
 
     private static void BuildPlate(Texture2D glowTexture)
@@ -553,6 +639,7 @@ public static class MechanicArtBuilder
         if (existing != null)
         {
             EditorUtility.CopySerialized(mesh, existing);
+            existing.UploadMeshData(false); // otherwise the open editor keeps drawing the old geometry
             Object.DestroyImmediate(mesh);
             return existing;
         }

@@ -72,12 +72,12 @@ Renk mevcut aileden gelir (cyan/magenta/amber), yeni renk yok. Her durum **uzunl
 
 | Durum | Yayıcı | Işın | Alıcı | Kapı |
 |---|---|---|---|---|
-| **Intact** | Alçak direk (~0,5 × 0,8), önünde yuvarlak mercek, sabit ışık. | Merceğin yüksekliğinde (~0,35) ince parlak çekirdek (≥ 0,08 birim) ve yumuşak hale. Çekirdekte yayıcıdan alıcıya kayan kısa çizgiler yönü gösterir. | Mercek ışını alır ve sabit yanar. Tepesindeki 4 dişli taç **boş** (sönük çerçeve). | Kapalı panel **[kod]**. Lentoda yatay ince bir "ışın çubuğu" kabartması durur: ucunda nokta olan çizgi. Bu, ışın kapısını plaka kapısından **şekliyle** ayırır. |
-| **Cut** | Aynı. | Işın, yayıcıya en yakın kesicinin hücresinin yayıcı tarafındaki kenarında biter (`FirstCutIndex`). O noktada sürekli küçük bir **kıvılcım** saçılır. Kalan kısım çizilmez. | Mercek **söner**. Taçtaki 4 diş yanar ve yavaşça yukarı aşağı nabız atar ("tetiklendi"). | Açılır **[kod]**. Lento çubuğu kapının iki yanına ayrılmış iki parça olarak yanar. |
+| **Intact** | Alçak direk (~0,5 × 0,8), önünde yuvarlak mercek, sabit ışık. | Merceğin yüksekliğinde (~0,35) ince parlak çekirdek (≥ 0,08 birim) ve yumuşak hale. Çekirdekte yayıcıdan alıcıya kayan kısa çizgiler yönü gösterir. | Mercek ışını alır ve sabit yanar. Tepesindeki 4 dişli taç **boş** (sönük çerçeve). | Kapalı panel **[kod]**. Kapının üst kenarında yatay ince bir "ışın çubuğu" kabartması durur: ucunda nokta olan çizgi. Bu, ışın kapısını plaka kapısından **şekliyle** ayırır. |
+| **Cut** | Aynı. | Işın, yayıcıya en yakın kesicinin hücresinin yayıcı tarafındaki kenarında biter (`FirstCutIndex`). O noktada sürekli küçük bir **kıvılcım** saçılır. Kalan kısım çizilmez. | Mercek **söner**. Taçtaki 4 diş yanar ve yavaşça yukarı aşağı nabız atar ("tetiklendi"). | Açılır **[kod]**. Üst kenar çubuğu kapının iki yanına ayrılmış iki parça olarak yanar. |
 | **Holding** | Aynı. | Işın tam. | Mercek yanar, taç dişleri yanıp söner. | Açık kalır. Çerçeve yavaş nabız atar ("içeride biri var"). 0,15 sn sonra normal kapanma **[kod: slideDuration 0,4]**. |
 | **Geçiş** | — | Kesilince ışın 0,05 sn'de kısalır, tamamlanınca 0,1 sn'de uzar. | Taç 0,15 sn'de yükselir ya da iner. | Mevcut ses ve VFX (`PlayDoorOpen` **[kod]**). |
 
-- Renksiz okuma: kısa ışın + kıvılcım = kesik. Uzun ışın + yanan mercek = sağlam. Kapı ile eşleme, kesildiği karede birlikte hareket etmeleriyle ve lento çubuğunun şekliyle görülür.
+- Renksiz okuma: kısa ışın + kıvılcım = kesik. Uzun ışın + yanan mercek = sağlam. Kapı ile eşleme, kesildiği karede birlikte hareket etmeleriyle ve üst kenar çubuğunun şekliyle görülür.
 - Kutu ve aktör ışını görsel olarak da keser: ışın kutunun ya da aktörün yayıcı tarafındaki yüzeyinde biter.
 - Telefon: 1080×2340 portrede `minimumWidth` ~10 birimde birim başına ~108 px düşer. 0,08 birimlik çekirdek ~8,6 px olur (≥ 6 px hedefi, QA ölçer). Kare başına ayırma yapılmaz. Işın tek bir ölçeklenen quad ya da `LineRenderer`'dır, `MaterialPropertyBlock` ile sürülür.
 - Numara işareti ve sarı hedef çerçevesi kullanılmaz. Ses gerekmez.

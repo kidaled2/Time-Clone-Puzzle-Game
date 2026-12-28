@@ -121,7 +121,7 @@ yield return Move(Key.A, 5);              // plaka, (0,3), mor kapı, amber kap�
 - 2. ve 3. yanlış denemelerde oyuncu ilgili kapının önünde kalır, o kapının collider'ı açıktır.
 - Tur 3'te üç kapı, oyuncu çıkana kadar hiç kapanmaz.
 - Portre 1080×2340 ve yatay 1280×720'de koridor, dört direk, kutu, üç kapı, plaka ve çıkış görünür. Dünya kadrajı ~10,9 birimdir.
-- Gri tonlamada iki ışın, uzunluk ve kıvılcımdan okunur. Cyan ve amber kapılar lento çubuğuyla plaka kapısından ayrılır.
+- Gri tonlamada iki ışın, uzunluk ve kıvılcımdan okunur. Cyan ve amber kapılar üst kenar çubuğuyla plaka kapısından ayrılır.
 
 ### Test listesi (`LevelTwentyThreeTests`)
 

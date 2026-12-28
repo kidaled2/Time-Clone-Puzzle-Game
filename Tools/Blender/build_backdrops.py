@@ -995,19 +995,43 @@ PINK, BLUE, WARM, PURPLE = rgb("ff62ac"), rgb("5fa8ff"), rgb("ffb878"), rgb("9d7
 ROAD0, ROAD1 = 8.2, 11.2  # street in front of the plaza, along +x and -z
 
 
+def road_inset(x, z):
+    """Distance to the nearest kerb inside either street (they cross at the corner), negative beside them."""
+    return max(min(x - ROAD0, ROAD1 - x), min(-z - ROAD0, ROAD1 + z))
+
+
 def city_height(x, z):
-    k = max(x, -z)
-    if k > ROAD0 and k < ROAD1:
-        return GROUND_Y - 0.12 * min(1.0, (k - ROAD0) / 0.12, (ROAD1 - k) / 0.12)
-    return GROUND_Y
+    return GROUND_Y - 0.12 * min(1.0, max(0.0, road_inset(x, z)) / 0.12)
 
 
 def city_colour(x, z):
     k = max(x, -z)
-    if ROAD0 < k < ROAD1:
+    if road_inset(x, z) > 0:
         return rgb("4b4d68") * (0.9 + 0.2 * noise(x * 2, z * 2))
     c = rgb("6f6f92") * (0.86 + 0.28 * noise(x * 1.1, z * 1.3))
     return c * (1.12 if ROAD0 - 0.35 < k < ROAD0 else 1)
+
+
+def check_street(feet, cars, mid, length):
+    """Fails the build when a car would drive through a prop, props overlap each other, or two cars meet."""
+    road = 1.06 + 0.1  # lane offset + half a car + clearance
+    lanes = (("x street", -99, 99, -mid - road, -mid + road), ("z street", mid - road, mid + road, -99, 99))
+
+    def hit(p, q):
+        return p[1] < q[2] and q[1] < p[2] and p[3] < q[4] and q[3] < p[4]
+
+    solids = [f for f in feet if f[0] != "tunnel top"]
+    bad = [(p, q) for p in solids for q in lanes if hit(p, q)]
+    bad += [(p, q) for i, p in enumerate(solids) for q in solids[:i] if hit(p, q)]
+    for k in range(int(length * 20)):
+        at = []
+        for ax, lane, sgn, s0 in cars:
+            pos = (-28 if ax == 0 else -16) + (s0 + sgn * k / 20) % length
+            x, z, sx, sz = (pos, -mid + lane, 0.65, 0.31) if ax == 0 else (mid + lane, pos, 0.31, 0.65)
+            at.append(("car", x - sx, x + sx, z - sz, z + sz))
+        bad += [(k / 20, p, q) for i, p in enumerate(at) for q in at[:i] if hit(p, q)]
+    if bad:
+        raise ValueError("street overlap: %d, first %s" % (len(bad), bad[:4]))
 
 
 def city_props(b):
@@ -1090,9 +1114,15 @@ def city_props(b):
             b.box(x - (w / 2 if face == 0 else 0), F, z + (w / 2 if face else 0), w, h, w, c, c * 1.2, seg=1.3)
             facade(face, x, z, w * 0.9, F + 3.5, F + h - 0.3, R.choice(cols), 0.6)
 
-    # Street furniture beside the plaza.
+    # Street furniture beside the plaza. Every footprint is kept, so check_street can prove the cars stay clear of it.
+    feet = []
+
+    def foot(name, x, z, sx, sz):
+        feet.append((name, x - sx / 2, x + sx / 2, z - sz / 2, z + sz / 2))
+
     def lamp(u, d, c):
         x, z = W(u, d)
+        foot("lamp", x, z, 0.42, 0.42)
         b.cyl(x, F, z, 0.14, 0.10, 0.2, rgb("4a4d70"), 8)
         b.cyl(x, F + 0.2, z, 0.045, 0.04, 2.1, rgb("6a6e96"), 6)
         b.box(x, F + 2.3, z, 0.42, 0.10, 0.42, rgb("4a4d70"), rgb("8286b0"))
@@ -1108,6 +1138,7 @@ def city_props(b):
     def planter(u, d, w=1.6, along=0):
         x, z = W(u, d)
         sx, sz = (w, 0.7) if along == 0 else (0.7, w)
+        foot("planter", x, z, sx, sz)
         b.box(x, F, z, sx, 0.42, sz, rgb("77789c"), rgb("5a4c50"))
         b.box(x, F + 0.06, z, sx + 0.02, 0.05, sz + 0.02, BLUE, e=0.8)
         for q in range(4):
@@ -1117,6 +1148,7 @@ def city_props(b):
 
     def vending(u, d, face, c):
         x, z = W(u, d)
+        foot("vending", x, z, 0.8, 0.8)
         b.box(x, F, z, 0.8, 1.5, 0.8, rgb("6d6f9c"), rgb("8c8fb8"))
         strip(face, x, z, -0.30, 0.16, F + 0.5, F + 1.35, 0.415, c, 0.95, (PULSE, 0.8, R.uniform(0, 6), 0, 0))
         for q in range(3):
@@ -1127,33 +1159,35 @@ def city_props(b):
     def bench(u, d, along):
         x, z = W(u, d)
         sx, sz = (1.5, 0.45) if along == 0 else (0.45, 1.5)
+        foot("bench", x, z, sx, sz)
         b.box(x, F + 0.28, z, sx, 0.09, sz, rgb("a08a90"), rgb("c0a8a4"))
         b.box(x, F, z, sx * 0.8, 0.28, sz * 0.7, rgb("50527a"))
 
     def holo(u, d, c):
         """Slow holographic ring over a round base."""
         x, z = W(u, d)
+        foot("holo", x, z, 1.9, 1.9)
         b.cyl(x, F, z, 0.95, 0.85, 0.3, rgb("5a5d88"), 22, topcol=rgb("8286b0"))
         b.torus(x, F + 0.32, z, 0.7, 0.045, c, 26, 4, e=1.0)
         for q in range(3):
             b.torus(x, F + 0.95 + q * 0.42, z, 0.72 - q * 0.17, 0.035, c * 0.8, 26, 4, fx=True, anim=(ROTATE, 0.5, 0, x, z))
         b.light(x, F + 1.2, z, c, 1.0, 3.8)
 
-    for u, d, c in ((-7.0, -1.4, WARM), (7.0, -1.4, WARM), (-9.8, -4.4, PINK), (9.8, -4.4, BLUE), (-5.4, 5.4, WARM), (5.4, 5.4, WARM),
+    for u, d, c in ((-7.0, -1.4, WARM), (7.0, -1.4, WARM), (-6.1, -3.9, PINK), (6.1, -3.9, BLUE), (-5.4, 5.4, WARM), (5.4, 5.4, WARM),
                     (-3.4, -8.2, WARM), (3.4, -8.2, WARM)):
         if abs(u) < 5 and d < 0:
             continue
         lamp(u, d, c)
-    for u, d, w, al in ((-7.8, 1.3, 1.8, 1), (7.8, 1.3, 1.8, 0), (-7.6, -4.6, 1.6, 0), (7.6, -4.6, 1.6, 1), (-11.4, -1.4, 1.8, 1),
-                        (11.4, -1.4, 1.8, 0), (-1.6, 9.2, 1.6, 1), (1.6, 9.2, 1.6, 0), (0, -9.6, 1.5, 0)):
+    for u, d, w, al in ((-7.8, 1.3, 1.8, 1), (7.8, 1.3, 1.8, 0), (-4.2, -5.6, 1.6, 0), (4.2, -5.6, 1.6, 1), (-9.0, -0.9, 1.8, 0),
+                        (9.1, -0.6, 1.8, 1), (-1.6, 9.2, 1.6, 1), (1.6, 9.2, 1.6, 0), (0, -9.6, 1.5, 0)):
         planter(u, d, w, al)
     vending(-9.8, 0.9, 0, BLUE)
     vending(-10.6, 0.1, 0, PINK)
     vending(9.9, 0.7, 1, PURPLE)
-    bench(-9.2, -2.4, 1)
-    bench(9.2, -2.4, 0)
-    holo(-12.6, -4.0, PURPLE)
-    holo(12.6, -4.0, BLUE)
+    bench(-7.5, -2.4, 0)
+    bench(7.5, -2.4, 1)
+    holo(-2.6, -6.8, PURPLE)
+    holo(2.6, -6.8, BLUE)
     holo(0.0, 7.6, PURPLE)
 
     # Street in front of the plaza with slow traffic, and low roofs beyond it.
@@ -1163,11 +1197,25 @@ def city_props(b):
         if t < mid - 1:
             b.quad((t, F - .115, -mid - .04), (t + .5, F - .115, -mid - .04), (t + .5, F - .115, -mid + .04), (t, F - .115, -mid + .04), rgb("b9b6e0"), (0, 1, 0), 9)
             b.quad((mid - .04, F - .115, -t - .5), (mid + .04, F - .115, -t - .5), (mid + .04, F - .115, -t), (mid - .04, F - .115, -t), rgb("b9b6e0"), (0, 1, 0), 9)
+    # The cars leave through a tunnel in each facade and drive straight on over the crossing.
+    for face in (0, 1):
+        x, z = (-D, -mid) if face == 0 else (mid, D)
+        nx, nz = (1, 0) if face == 0 else (0, -1)
+        for o, y0, h, w in ((0, F + 1.1, 0.9, 3.6), (-1.65, F, 1.1, 0.3), (1.65, F, 1.1, 0.3)):
+            bx, bz = x + nx * 0.5 + (0 if face == 0 else o), z + nz * 0.5 + (o if face == 0 else 0)
+            b.box(bx, y0, bz, 1.0 if face == 0 else w, h, w if face == 0 else 1.0, rgb("5a5d88"), rgb("7478a4"))
+            foot("tunnel top" if o == 0 else "tunnel side", bx, bz, 1.0 if face == 0 else w, w if face == 0 else 1.0)
+        strip(face, x, z, -1.5, 1.5, F - 0.12, F + 1.1, 0.06, rgb("14142a"), 0)
+        strip(face, x, z, -1.7, 1.7, F + 1.2, F + 1.27, 1.01, BLUE, 1.4)
+    cars = []
+    L = 44.0
     for ax in (0, 1):
         for lane, sgn in ((-0.75, 1), (0.75, -1)):
             for q in range(4):
-                L = 44.0
-                s0 = (q + R.uniform(0.1, 0.8)) * L / 4
+                # The two streets reach the crossing half a gap apart, so their cars never meet there.
+                gap = q * L / 4 + ax * L / 8 + R.uniform(-0.7, 0.7)
+                s0 = (mid + 28 - sgn * gap if ax == 0 else -mid + 16 - sgn * gap) % L
+                cars.append((ax, lane, sgn, s0))
                 pos = (-28 if ax == 0 else -16) + s0
                 x, z = (pos, -mid + lane) if ax == 0 else (mid + lane, pos)
                 an = (TRAVEL, s0, sgn * 1.7, L, ax)
@@ -1183,15 +1231,18 @@ def city_props(b):
     for k in range(9):
         for ax in (0, 1):
             t = -14 + k * 2.9
-            if t > ROAD1:
-                continue
+            if t > mid - 2.6:
+                continue  # the crossing street runs on here
             c = walls[(k + ax) % 4]
             h = R.uniform(0.9, 1.9)
             x, z = (t, -ROAD1 - 1.9) if ax == 0 else (ROAD1 + 1.9, -t)
+            foot("roof", x, z, 2.7, 2.7)
             b.box(x, F, z, 2.7, h, 2.7, c, c * 1.15, seg=1.0)
             b.box(x + 0.5, F + h, z - 0.4, 0.7, 0.35, 0.6, c * 1.2)
             for g in (0, 1):
                 facade(g, x + (1.35 if g == 0 else 0), z - (0 if g == 0 else 1.35), 2.5, F + 0.35, F + h - 0.1, WARM)
+    foot("roof", ROAD1 + 2.4, -ROAD1 - 2.4, 3.6, 3.6)
+    check_street(feet, cars, mid, L)
     b.box(ROAD1 + 2.4, F, -ROAD1 - 2.4, 3.6, 1.2, 3.6, walls[0], walls[0] * 1.15, seg=1.0)
     for u, d in ((-3, 1.5), (3, 1.5), (0, -3.5), (0, 4.5)):
         x, z = W(u, d)

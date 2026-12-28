@@ -122,7 +122,7 @@ yield return Move(Key.W, 4);              // mor ~3,19, amber, cyan, E
 - 1. denemede kutunun `LogicalPosition`'ı (3,3), A `Closed`, oyuncu (−2,1)'de; son `W` kayda girmemiş.
 - 2. denemede klon 2 `IsBlocked` ve (−2,1)'de, mor kapı collider'ı açık.
 - Portre 1080×2340 ve yatay 1280×720'de şerit, iki ped, dört direk, kutu, üç kapı ve çıkış görünür. Kadraj ~10,6 birim.
-- Gri tonlamada: pedler daire şeklinden, ışınlar uzunluk ve kıvılcımdan, ışın kapıları lento çubuğundan okunur.
+- Gri tonlamada: pedler daire şeklinden, ışınlar uzunluk ve kıvılcımdan, ışın kapıları üst kenar çubuğundan okunur.
 
 ### Test listesi (`LevelTwentyFiveTests`)
 

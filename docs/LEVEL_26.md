@@ -128,7 +128,7 @@ yield return Move(Key.A);                 // E (2,-4)
 ## Uygulama notları
 
 - Sahne Level_23'ten türetilir; X için Level_15'teki çöken karo kopyalanır, `collapseDelay 0.6`. Tahta 8 sıraya uzatılır.
-- Kapı yönleri: amber, mor, turkuaz z ekseni boyunca geçilir.
+- Kapı yönleri (kullanıcı kararı): amber ve mor koridora dik ve birbirine paralel (ry 0), turkuaz çıkışın önünde (ry 90). Kapalı kapı yalnız kendi hücresini kapatır.
 - `LevelTwentyFiveTests.Solve` beklenen sahne `Level_26`. Build indeksi 27, `LevelButton_26` → 27.
 
 ## Riskler ve açık sorular

@@ -34,6 +34,10 @@ public static class LaserGateArtBuilder
     private const float RootY = 0.5f;
     private const float BeamHeight = 0.35f;
     private const float LensOffset = 0.28f;
+
+    // Beam bar on top of the paired one-cell door: both halves plus dots stay inside the cell even when split.
+    private const float LintelHalfLength = 0.32f;
+    private const float LintelSplitOffset = 0.1f;
     private const float LensRadius = 0.15f;
     private const float LensDepth = 0.06f;
     private const int DashCount = 3;
@@ -56,7 +60,7 @@ public static class LaserGateArtBuilder
             MeshFolder + "/LaserSparkBit.asset");
         Mesh toothMesh = SaveMesh(EnvironmentArtBuilder.BuildBevelBox("LaserCrownTooth", new Vector3(0.13f, 0.16f, 0.13f), 0.015f, Vector3.one),
             MeshFolder + "/LaserCrownTooth.asset");
-        Mesh barMesh = SaveMesh(EnvironmentArtBuilder.BuildBevelBox("LaserLintelBar", new Vector3(0.5f, 0.08f, 0.08f), 0.01f, Vector3.one),
+        Mesh barMesh = SaveMesh(EnvironmentArtBuilder.BuildBevelBox("LaserLintelBar", new Vector3(LintelHalfLength, 0.08f, 0.08f), 0.01f, Vector3.one),
             MeshFolder + "/LaserLintelBar.asset");
         Mesh dotMesh = SaveMesh(EnvironmentArtBuilder.BuildBevelBox("LaserLintelDot", new Vector3(0.14f, 0.14f, 0.14f), 0.015f, Vector3.one),
             MeshFolder + "/LaserLintelDot.asset");
@@ -91,7 +95,7 @@ public static class LaserGateArtBuilder
         var combine = new[]
         {
             new CombineInstance { mesh = barMesh, transform = Matrix4x4.identity },
-            new CombineInstance { mesh = dotMesh, transform = Matrix4x4.Translate(new Vector3(-0.25f, 0f, 0f)) }
+            new CombineInstance { mesh = dotMesh, transform = Matrix4x4.Translate(new Vector3(-LintelHalfLength * 0.5f, 0f, 0f)) }
         };
         var mesh = new Mesh { name = "LaserLintelHalf" };
         mesh.CombineMeshes(combine, true, true);
@@ -179,6 +183,8 @@ public static class LaserGateArtBuilder
             serialized.FindProperty("lintelBarMesh").objectReferenceValue = barMesh;
             serialized.FindProperty("lintelDotMesh").objectReferenceValue = dotMesh;
             serialized.FindProperty("lintelHalfMesh").objectReferenceValue = halfMesh;
+            serialized.FindProperty("lintelHalfLength").floatValue = LintelHalfLength;
+            serialized.FindProperty("lintelSplitOffset").floatValue = LintelSplitOffset;
             serialized.FindProperty("lensOffset").floatValue = LensOffset;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 

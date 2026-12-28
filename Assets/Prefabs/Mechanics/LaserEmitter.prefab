@@ -120,9 +120,8 @@ MonoBehaviour:
   lintelBarMesh: {fileID: 4300000, guid: bbfd9d93b19a53c4889d0feae19c6f7d, type: 2}
   lintelDotMesh: {fileID: 4300000, guid: f16ee2f09a5eb48428ed0975cebf1ffc, type: 2}
   lintelHalfMesh: {fileID: 4300000, guid: d46d7acd774f7c648a1d47a9a5165e94, type: 2}
-  lintelLocalPosition: {x: 0, y: 0.5, z: 0}
-  lintelHalfLength: 0.5
-  lintelSplitOffset: 0.32
+  lintelHalfLength: 0.32
+  lintelSplitOffset: 0.1
   lensOffset: 0.28
   coreWidth: 0.09
   haloWidth: 0.26

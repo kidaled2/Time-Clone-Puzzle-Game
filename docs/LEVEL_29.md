@@ -115,7 +115,7 @@ yield return Move(Key.W, 2);              // mor (3,-1), E
 - 1. denemede klon 2 (tur 2 oyuncusu) (−1,−2)'de kalır; turkuaz collider açıktır.
 - 3. denemede amber kapı ışın tamamlandıktan ≤ 2 kare sonra kapanır.
 - Portre 1080×2340 ve yatay 1280×720'de anahtar, yılan yol, iki ped, ışın direkleri, üç kapı ve çıkış görünür. Kadraj ~10,9.
-- Gri tonlamada: anahtar dilim halkası, pedlerin daire şekli, ışının uzunluk/kıvılcımı ve ışın kapısının lento çubuğu renksiz okunur.
+- Gri tonlamada: anahtar dilim halkası, pedlerin daire şekli, ışının uzunluk/kıvılcımı ve ışın kapısının üst kenar çubuğu renksiz okunur.
 
 ### Test listesi (`LevelTwentyNineTests`)
 
