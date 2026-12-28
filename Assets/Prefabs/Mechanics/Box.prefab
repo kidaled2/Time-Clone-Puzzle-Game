@@ -74,11 +74,16 @@ MonoBehaviour:
     m_Bits: 0
   obstacleCheckHalfExtents: {x: 0.35, y: 0.5, z: 0.35}
   obstacleCheckVerticalOffset: 0.3
+  fallDuration: 0.3
+  fallDistance: 1
   audioSource: {fileID: 8724722651363276820}
   pushClips:
   - {fileID: 8300000, guid: c4778535fdbb71b4e9731096b64ffdba, type: 3}
   - {fileID: 8300000, guid: b56005b9c10cf194bbdcdc68234abc77, type: 3}
+  - {fileID: 8300000, guid: dcde6375f1456824180caaef46815215, type: 3}
+  - {fileID: 8300000, guid: 59a15c602c8262c4baac46e37b30d541, type: 3}
   pushVolume: 1
+  appearDuration: 0.15
 --- !u!82 &8724722651363276820
 AudioSource:
   m_ObjectHideFlags: 0

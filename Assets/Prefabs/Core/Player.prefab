@@ -1177,6 +1177,11 @@ MonoBehaviour:
   playBlockedBump: 1
   bumpDistance: 0.08
   bumpDuration: 0.1
+  bumpClips:
+  - {fileID: 8300000, guid: 117d24bbf6cbea94191dacd83e477114, type: 3}
+  - {fileID: 8300000, guid: 4fbddc47728bef045a88e9baf3155a8d, type: 3}
+  - {fileID: 8300000, guid: 8656d869c2a75ea4884193931f98f6ff, type: 3}
+  bumpVolume: 0.5
 --- !u!114 &36085719184243231
 MonoBehaviour:
   m_ObjectHideFlags: 0

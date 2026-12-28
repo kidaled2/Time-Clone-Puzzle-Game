@@ -40,6 +40,9 @@ namespace TimeClone.Player
         [SerializeField] private bool playBlockedBump = true;
         [SerializeField, Min(0f)] private float bumpDistance = 0.08f;
         [SerializeField, Min(0.01f)] private float bumpDuration = 0.1f;
+        [SerializeField] private AudioClip[] bumpClips;
+        [Tooltip("Kept well below the walk volume: a refused move is a hint, not an event.")]
+        [SerializeField, Range(0f, 1f)] private float bumpVolume = 0.5f;
 
         private bool isMoving;
         private Coroutine moveRoutine;
@@ -48,6 +51,7 @@ namespace TimeClone.Player
 
         private Rigidbody rb;
         private int lastWalkClipIndex = -1;
+        private int lastBumpClipIndex = -1;
 
         public string ActorId => "Player";
         public event Action<Vector2, Vector3> OnMoveConfirmed;
@@ -350,7 +354,7 @@ namespace TimeClone.Player
             }
 
             isMoving = true;
-            PlayWalkSound();
+            PlayClip(walkClips, ref lastWalkClipIndex, walkVolume);
 
 #if DOTWEEN
             StopMovement();
@@ -643,6 +647,7 @@ namespace TimeClone.Player
         private void TryPlayBlockedBump(Vector3 worldDirection)
         {
             OnMoveBlocked?.Invoke();
+            PlayClip(bumpClips, ref lastBumpClipIndex, bumpVolume);
 
             if (!playBlockedBump || bumpDistance <= 0f || visualTransform == null || visualTransform == transform)
             {
@@ -832,36 +837,29 @@ namespace TimeClone.Player
             }
         }
 
-        private void PlayWalkSound()
+        /// <summary>Plays a random take, never the same one twice in a row.</summary>
+        private void PlayClip(AudioClip[] clips, ref int lastIndex, float volume)
         {
-            AudioClip clip = GetNextWalkClip();
-            if (movementAudioSource == null || clip == null)
+            if (movementAudioSource == null || clips == null || clips.Length == 0)
             {
                 return;
             }
 
-            movementAudioSource.PlayOneShot(clip, walkVolume);
-        }
-
-        private AudioClip GetNextWalkClip()
-        {
-            if (walkClips == null || walkClips.Length == 0)
+            int index = 0;
+            if (clips.Length > 1)
             {
-                return null;
-            }
-
-            int clipIndex = 0;
-            if (walkClips.Length > 1)
-            {
-                clipIndex = UnityEngine.Random.Range(0, walkClips.Length);
-                if (clipIndex == lastWalkClipIndex)
+                index = UnityEngine.Random.Range(0, clips.Length);
+                if (index == lastIndex)
                 {
-                    clipIndex = (clipIndex + 1 + UnityEngine.Random.Range(0, walkClips.Length - 1)) % walkClips.Length;
+                    index = (index + 1 + UnityEngine.Random.Range(0, clips.Length - 1)) % clips.Length;
                 }
             }
 
-            lastWalkClipIndex = clipIndex;
-            return walkClips[clipIndex];
+            lastIndex = index;
+            if (clips[index] != null)
+            {
+                movementAudioSource.PlayOneShot(clips[index], volume);
+            }
         }
 
         private void StopMovementAudio()
