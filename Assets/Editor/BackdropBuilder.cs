@@ -373,6 +373,11 @@ public static class BackdropBuilder
         return Vector3.zero;
     }
 
+    public static Color ClearColor(int theme)
+    {
+        return ClearColors[theme];
+    }
+
     public static int ThemeIndex(string sceneName)
     {
         int level;
@@ -660,6 +665,15 @@ public static class BackdropBuilder
         }
 
         EditorUtility.CopySerialized(mesh, existing);
+
+        // Setting the data again marks it changed; the open editor keeps drawing the old geometry otherwise.
+        existing.vertices = existing.vertices;
+        for (int i = 0; i < existing.subMeshCount; i++)
+        {
+            existing.SetTriangles(existing.GetTriangles(i), i);
+        }
+
+        existing.UploadMeshData(false);
         EditorUtility.SetDirty(existing);
         return existing;
     }

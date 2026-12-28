@@ -1312,6 +1312,14 @@ def build_level(data):
     bake(b, data["name"], look, True)
 
 
+def menu_layout(theme):
+    """Main menu ground: three branches from the start cell (4, 0), walked by the tracks in MenuBackdropShow."""
+    cells = {(x, 0) for x in range(1, 8)} | {(7, z) for z in range(4)} | {(4, z) for z in range(8)}
+    # Plates, doors and the exit stand on slabs, so nothing here counts as an object.
+    return dict(name="Menu_" + theme, theme=theme, center=[4, 2], tiles=[[x, 0, z] for x, z in sorted(cells)],
+                walls=[], uppers=[], collapse=[], objects=[])
+
+
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "level_layouts.json"), encoding="utf-8") as f:
@@ -1319,6 +1327,8 @@ if __name__ == "__main__":
     for arg in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["Lab", "City", "Rainforest", "all"]:
         if arg in THEMES:
             build_theme(arg)
+        elif arg.startswith("Menu_"):
+            build_level(menu_layout(arg[5:]))
         elif arg.startswith("all"):
             part, count = (int(q) for q in arg[4:].split("/")) if ":" in arg else (1, 1)
             for data in layouts[part - 1::count]:
