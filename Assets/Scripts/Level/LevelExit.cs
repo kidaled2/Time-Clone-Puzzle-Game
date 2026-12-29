@@ -144,6 +144,7 @@ public class LevelExit : MonoBehaviour
         yield return new WaitForSeconds(completionDelay - fade);
         ScreenFader.FadeOut(fade);
         yield return new WaitForSeconds(fade);
+        yield return TimeClone.Ads.InterstitialAds.ShowAfterLevel(SceneManager.GetActiveScene().name);
         LoadNextLevel();
     }
 

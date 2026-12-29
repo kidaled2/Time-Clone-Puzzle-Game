@@ -984,6 +984,69 @@ public static class HudArtBuilder
         }
     }
 
+    /// <summary>Adds the small privacy links to the main menu's lower right corner.</summary>
+    [MenuItem("Temporal Echo/Art/Build Privacy Links (Main Menu)")]
+    public static void BuildPrivacyLinks()
+    {
+        if (EditorApplication.isPlaying || EditorSceneManager.GetActiveScene().isDirty)
+        {
+            Debug.LogWarning("Save the open scene and leave Play mode first.");
+            return;
+        }
+
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        Transform canvas = GameObject.Find("GameCanvas").transform;
+        Transform root = canvas.Find("PrivacyLinks");
+        if (root == null)
+        {
+            root = new GameObject("PrivacyLinks", typeof(RectTransform)).transform;
+            root.SetParent(canvas, false);
+        }
+
+        // Below the panels, so the level select screen covers the links.
+        root.SetSiblingIndex(canvas.Find("BackgroundDimOverlay").GetSiblingIndex() + 1);
+        Stretch((RectTransform)root);
+        TimeClone.UI.PrivacyLinks links = root.GetComponent<TimeClone.UI.PrivacyLinks>();
+        if (links == null)
+        {
+            links = root.gameObject.AddComponent<TimeClone.UI.PrivacyLinks>();
+        }
+
+        var fields = new SerializedObject(links);
+        fields.FindProperty("policyLink").objectReferenceValue =
+            BuildLink(root, "PolicyLink", "PRIVACY POLICY", 24f, links.OnPolicyPressed);
+        fields.FindProperty("adChoicesLink").objectReferenceValue =
+            BuildLink(root, "AdChoicesLink", "AD CHOICES", 88f, links.OnAdChoicesPressed);
+        fields.ApplyModifiedPropertiesWithoutUndo();
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+    }
+
+    private static GameObject BuildLink(Transform root, string name, string label, float y, UnityEngine.Events.UnityAction pressed)
+    {
+        TextMeshProUGUI text = EnsureText(root, name, label, 24f, LabelCyan);
+        text.alignment = TextAlignmentOptions.Right;
+        text.raycastTarget = true;
+        var rect = (RectTransform)text.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0f);
+        rect.anchoredPosition = new Vector2(-110f, y);
+        rect.sizeDelta = new Vector2(280f, 60f);
+        Button button = text.GetComponent<Button>();
+        if (button == null)
+        {
+            button = text.gameObject.AddComponent<Button>();
+        }
+
+        button.targetGraphic = text;
+        while (button.onClick.GetPersistentEventCount() > 0)
+        {
+            UnityEditor.Events.UnityEventTools.RemovePersistentListener(button.onClick, 0);
+        }
+
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(button.onClick, pressed);
+        return text.gameObject;
+    }
+
     /// <summary>
     /// One-off fix for the menu button art, which was exported fully opaque with dark corners. Flood-fills
     /// the dark surround from the image border up to the bright neon outline and turns it into alpha, so
