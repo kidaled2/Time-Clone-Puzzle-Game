@@ -17,22 +17,42 @@ public static class FrameRateBootstrap
         }
 
         QualitySettings.vSyncCount = 0;
-        Application.targetFrameRate = FrameRateFor(HighestRefreshRate());
+        double refreshRate = HighestRefreshRate();
+        Application.targetFrameRate = FrameRateFor(refreshRate);
+        Debug.Log($"Frame rate target {Application.targetFrameRate} for a {refreshRate:0} Hz screen");
     }
 
     /// <summary>
     /// The fastest rate the screen supports. The current rate is no guide: a dimmed phone may start the game at 60 Hz
-    /// and return to 90 Hz later, which would leave the game at 45.
+    /// and return to 90 Hz later, which would leave the game at 45. Unity lists a single mode on a Galaxy A52, so
+    /// Android is asked directly.
     /// </summary>
     private static double HighestRefreshRate()
     {
-        double highest = 0.0;
-        foreach (Resolution resolution in Screen.resolutions)
+        double highest = Screen.currentResolution.refreshRateRatio.value;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try
         {
-            highest = System.Math.Max(highest, resolution.refreshRateRatio.value);
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var windows = activity.Call<AndroidJavaObject>("getWindowManager"))
+            using (var display = windows.Call<AndroidJavaObject>("getDefaultDisplay"))
+            {
+                foreach (AndroidJavaObject mode in display.Call<AndroidJavaObject[]>("getSupportedModes"))
+                {
+                    using (mode)
+                    {
+                        highest = System.Math.Max(highest, mode.Call<float>("getRefreshRate"));
+                    }
+                }
+            }
         }
-
-        return highest > 0.0 ? highest : Screen.currentResolution.refreshRateRatio.value;
+        catch (AndroidJavaException exception)
+        {
+            Debug.LogWarning("Could not read the screen's refresh rates: " + exception.Message);
+        }
+#endif
+        return highest;
     }
 
     /// <summary>
