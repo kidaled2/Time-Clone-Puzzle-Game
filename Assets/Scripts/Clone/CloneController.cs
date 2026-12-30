@@ -1,11 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using TimeClone.Recording;
+using TimeClone.Player;
 using UnityEngine;
-
-#if DOTWEEN
-using DG.Tweening;
-#endif
 
 public class CloneController : MonoBehaviour, IActorTag
 {
@@ -17,9 +14,7 @@ public class CloneController : MonoBehaviour, IActorTag
     [SerializeField] private LayerMask wallLayerMask;
     [SerializeField] private Vector3 obstacleCheckHalfExtents = new Vector3(0.35f, 0.5f, 0.35f);
     [SerializeField, Min(0f)] private float obstacleCheckVerticalOffset = 0.3f;
-    [SerializeField] private LayerMask groundLayerMask;
     [SerializeField] private float groundFloorY = 0.5f;
-    [SerializeField] private float upperFloorY = 1.6f;
     [SerializeField] private float upperFloorThresholdY = 1.5f;
 
     [Header("Visual Polish")]
@@ -28,9 +23,6 @@ public class CloneController : MonoBehaviour, IActorTag
     [SerializeField] private float spawnSettleDuration = 0.1f;
     [SerializeField] private Color stepFlashColor = Color.cyan;
     [SerializeField] private float stepFlashDuration = 0.1f;
-
-    // Shared overlap buffer: clone replay runs on the main thread, so one buffer serves every clone.
-    private static readonly Collider[] OverlapHits = new Collider[16];
 
     private string actorId = "Clone_1";
     private List<MovementFrame> frames;
@@ -50,11 +42,6 @@ public class CloneController : MonoBehaviour, IActorTag
     private float flashStartTime = -1f;
     private PlayerMovementTrailController movementTrail;
     private ActorSquashStretch squashStretch;
-
-#if DOTWEEN
-    private Tween spawnTween;
-    private Tween flashTween;
-#endif
 
     public string ActorId => actorId;
 
@@ -94,8 +81,7 @@ public class CloneController : MonoBehaviour, IActorTag
 
     private void Awake()
     {
-        TryAssignWallLayerIfUnset();
-        TryAssignGroundLayerIfUnset();
+        wallLayerMask = ActorStep.MaskOrLayer(wallLayerMask, "Wall");
         spawnRestScale = transform.localScale;
         squashStretch = GetComponent<ActorSquashStretch>();
         movementTrail = GetComponent<PlayerMovementTrailController>();
@@ -218,7 +204,7 @@ public class CloneController : MonoBehaviour, IActorTag
                 yield return null;
             }
 
-            Vector3 isoDirection = GetIsometricDirection(frame.inputDirection);
+            Vector3 isoDirection = ActorStep.ToWorldDirection(frame.inputDirection);
             if (isoDirection == Vector3.zero)
             {
                 continue;
@@ -234,7 +220,7 @@ public class CloneController : MonoBehaviour, IActorTag
                 continue;
             }
 
-            PushableBox box = GetBoxAt(target);
+            PushableBox box = ActorStep.FindBox(target, groundFloorY + obstacleCheckVerticalOffset, obstacleCheckHalfExtents);
             if (box != null)
             {
                 if (!CanWalkAcrossBox(box))
@@ -247,7 +233,7 @@ public class CloneController : MonoBehaviour, IActorTag
                     }
                 }
             }
-            else if (IsTargetBlocked(target))
+            else if (ActorStep.IsBlocked(target, obstacleCheckVerticalOffset, obstacleCheckHalfExtents, wallLayerMask))
             {
                 MarkStepBlocked(isoDirection);
                 continue;
@@ -272,10 +258,7 @@ public class CloneController : MonoBehaviour, IActorTag
 
             lastStepBlocked = false;
             isStepping = true;
-            CollapsingTile.NotifyActorStep(this, transform.position, finalPosition);
-            TimedSwitch.NotifyActorStep(this, transform.position, finalPosition);
-            LaserGate.NotifyActorStep(this, transform.position, finalPosition);
-            TeleporterPad.NotifyActorStep(this, transform.position, finalPosition);
+            ActorStep.Notify(this, transform.position, finalPosition);
 
             PlayStepFlash();
             if (squashStretch != null)
@@ -341,46 +324,6 @@ public class CloneController : MonoBehaviour, IActorTag
             && Mathf.RoundToInt(current.z) + Mathf.RoundToInt(isoDirection.z) == Mathf.RoundToInt(target.z);
     }
 
-    private Vector3 GetIsometricDirection(Vector2 input)
-    {
-        if (input == Vector2.up) return new Vector3(0f, 0f, 1f);
-        if (input == Vector2.down) return new Vector3(0f, 0f, -1f);
-        if (input == Vector2.left) return new Vector3(-1f, 0f, 0f);
-        if (input == Vector2.right) return new Vector3(1f, 0f, 0f);
-        return Vector3.zero;
-    }
-
-    private PushableBox GetBoxAt(Vector3 position)
-    {
-        Vector3 checkCenter = new Vector3(
-            Mathf.Round(position.x),
-            groundFloorY + obstacleCheckVerticalOffset,
-            Mathf.Round(position.z));
-        int hitCount = Physics.OverlapBoxNonAlloc(
-            checkCenter,
-            obstacleCheckHalfExtents,
-            OverlapHits,
-            Quaternion.identity,
-            ~0,
-            QueryTriggerInteraction.Ignore);
-
-        for (int i = 0; i < hitCount; i++)
-        {
-            // TryGetComponent: a failed GetComponent allocates a placeholder in the Editor.
-            if (!OverlapHits[i].TryGetComponent(out PushableBox box))
-            {
-                box = OverlapHits[i].GetComponentInParent<PushableBox>();
-            }
-
-            if (box != null)
-            {
-                return box;
-            }
-        }
-
-        return null;
-    }
-
     private bool CanWalkAcrossBox(PushableBox box)
     {
         return box != null
@@ -393,122 +336,11 @@ public class CloneController : MonoBehaviour, IActorTag
         return box.StandingY;
     }
 
-    /// <summary>
-    /// Checks if there is a RampTile at the given position and input direction.
-    /// Returns the ramp component if found and usable, null otherwise.
-    /// </summary>
-    private RampTile GetRampAt(Vector3 position, Vector2 inputDirection)
-    {
-        Collider[] hits = Physics.OverlapBox(
-            position + (Vector3.up * 0.1f),
-            new Vector3(0.4f, 0.3f, 0.4f),
-            Quaternion.identity,
-            ~0,
-            QueryTriggerInteraction.Collide);
-
-        for (int i = 0; i < hits.Length; i++)
-        {
-            RampTile ramp = hits[i].GetComponent<RampTile>();
-            if (ramp == null)
-            {
-                ramp = hits[i].GetComponentInParent<RampTile>();
-            }
-
-            if (ramp != null && ramp.CanUse(inputDirection))
-            {
-                return ramp;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Checks available floor tiles at target X/Z and resolves the correct target Y level.
-    /// </summary>
-    private float GetTargetFloorY(Vector3 targetXZ)
-    {
-        Vector3 upperCheck = new Vector3(targetXZ.x, upperFloorY + 0.1f, targetXZ.z);
-        bool hasUpperTile = Physics.CheckBox(
-            upperCheck,
-            new Vector3(0.4f, 0.2f, 0.4f),
-            Quaternion.identity,
-            groundLayerMask,
-            QueryTriggerInteraction.Ignore);
-
-        if (hasUpperTile && transform.position.y >= upperFloorThresholdY)
-        {
-            return upperFloorY;
-        }
-
-        Vector3 groundCheck = new Vector3(targetXZ.x, 0.1f, targetXZ.z);
-        bool hasGroundTile = Physics.CheckBox(
-            groundCheck,
-            new Vector3(0.4f, 0.2f, 0.4f),
-            Quaternion.identity,
-            groundLayerMask,
-            QueryTriggerInteraction.Ignore);
-
-        if (hasGroundTile)
-        {
-            return groundFloorY;
-        }
-
-        return transform.position.y;
-    }
-
-    private bool IsTargetBlocked(Vector3 targetPosition)
-    {
-        Vector3 checkCenter = targetPosition + (Vector3.up * obstacleCheckVerticalOffset);
-        return Physics.CheckBox(
-            checkCenter,
-            obstacleCheckHalfExtents,
-            Quaternion.identity,
-            wallLayerMask,
-            QueryTriggerInteraction.Ignore);
-    }
-
-    private void TryAssignWallLayerIfUnset()
-    {
-        if (wallLayerMask.value != 0)
-        {
-            return;
-        }
-
-        int wallLayer = LayerMask.NameToLayer("Wall");
-        if (wallLayer >= 0)
-        {
-            wallLayerMask = 1 << wallLayer;
-        }
-    }
-
-    private void TryAssignGroundLayerIfUnset()
-    {
-        if (groundLayerMask.value != 0)
-        {
-            return;
-        }
-
-        int groundLayer = LayerMask.NameToLayer("Ground");
-        if (groundLayer >= 0)
-        {
-            groundLayerMask = 1 << groundLayer;
-        }
-    }
-
     private void PlaySpawnAnimation()
     {
         StopSpawnAnimation();
 
-#if DOTWEEN
-        transform.localScale = Vector3.zero;
-        spawnTween = DOTween.Sequence()
-            .Append(transform.DOScale(spawnRestScale * spawnOvershootScale, spawnGrowDuration).SetEase(Ease.OutBack))
-            .Append(transform.DOScale(spawnRestScale, spawnSettleDuration).SetEase(Ease.OutSine))
-            .OnComplete(() => spawnTween = null);
-#else
         spawnRoutine = StartCoroutine(SpawnRoutine());
-#endif
     }
 
     private void PlayStepFlash()
@@ -518,28 +350,11 @@ public class CloneController : MonoBehaviour, IActorTag
             return;
         }
 
-#if DOTWEEN
-        if (flashTween != null && flashTween.IsActive())
-        {
-            flashTween.Kill();
-        }
-
-        SetEmission(stepFlashColor);
-        flashTween = DOTween.To(
-                () => stepFlashColor,
-                SetEmission,
-                Color.black,
-                stepFlashDuration)
-            .SetEase(Ease.OutSine)
-            .OnComplete(() => flashTween = null);
-#else
         // Evaluated in LateUpdate rather than a coroutine, so a step flash allocates nothing.
         flashStartTime = Time.time;
         SetEmission(stepFlashColor);
-#endif
     }
 
-#if !DOTWEEN
     private void LateUpdate()
     {
         if (flashStartTime < 0f)
@@ -557,7 +372,6 @@ public class CloneController : MonoBehaviour, IActorTag
 
         SetEmission(Color.Lerp(stepFlashColor, Color.black, t));
     }
-#endif
 
     private void SetEmission(Color color)
     {
@@ -579,37 +393,20 @@ public class CloneController : MonoBehaviour, IActorTag
     {
         StopSpawnAnimation();
 
-#if DOTWEEN
-        if (flashTween != null && flashTween.IsActive())
-        {
-            flashTween.Kill();
-            flashTween = null;
-        }
-#else
         flashStartTime = -1f;
-#endif
 
         SetEmission(Color.black);
     }
 
     private void StopSpawnAnimation()
     {
-#if DOTWEEN
-        if (spawnTween != null && spawnTween.IsActive())
-        {
-            spawnTween.Kill();
-            spawnTween = null;
-        }
-#else
         if (spawnRoutine != null)
         {
             StopCoroutine(spawnRoutine);
             spawnRoutine = null;
         }
-#endif
     }
 
-#if !DOTWEEN
     private IEnumerator SpawnRoutine()
     {
         transform.localScale = Vector3.zero;
@@ -634,11 +431,5 @@ public class CloneController : MonoBehaviour, IActorTag
 
         transform.localScale = target;
     }
-#endif
 }
-
-
-
-
-
 

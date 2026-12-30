@@ -234,13 +234,6 @@ public class TeleporterPad : MonoBehaviour
         RefreshAll();
     }
 
-    /// <summary>Clears this pad's occupancy.</summary>
-    public void ResetPad()
-    {
-        occupants.Clear();
-        RefreshAll();
-    }
-
     private static TeleporterPad FindPad(Vector3 position)
     {
         if (position.y >= GroundFloorMaxY)

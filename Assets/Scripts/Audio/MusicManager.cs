@@ -72,22 +72,6 @@ namespace TimeClone.Audio
             }
         }
 
-        public static void PlayMainMenuMusic(bool restart = true)
-        {
-            if (Instance != null)
-            {
-                Instance.PlayTrack(MusicTrack.MainMenu, restart);
-            }
-        }
-
-        public static void PlayGameplayMusic(bool restartIfAlreadyPlaying = false)
-        {
-            if (Instance != null)
-            {
-                Instance.PlayTrack(MusicTrack.Gameplay, restartIfAlreadyPlaying);
-            }
-        }
-
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             ApplySceneMusic(scene);

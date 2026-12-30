@@ -4,10 +4,9 @@ using UnityEngine;
 
 namespace TimeClone.Recording
 {
-    public sealed class MovementRecorder : MonoBehaviour, IRecordable
+    public sealed class MovementRecorder : MonoBehaviour
     {
         [SerializeField] private PlayerMovementController movementController;
-        [SerializeField] private Transform trackedTransform;
 
         private readonly List<MovementFrame> recordedFrames = new List<MovementFrame>();
         private bool isRecording;
@@ -21,11 +20,6 @@ namespace TimeClone.Recording
             if (movementController == null)
             {
                 movementController = GetComponent<PlayerMovementController>();
-            }
-
-            if (trackedTransform == null)
-            {
-                trackedTransform = transform;
             }
         }
 
@@ -43,39 +37,6 @@ namespace TimeClone.Recording
             {
                 movementController.OnMoveConfirmed -= RecordFrame;
             }
-        }
-
-        /// <summary>
-        /// Sets the movement controller source used to receive confirmed movement events.
-        /// </summary>
-        /// <param name="controller">The movement controller that emits confirmed move events.</param>
-        public void SetMovementController(PlayerMovementController controller)
-        {
-            if (movementController == controller)
-            {
-                return;
-            }
-
-            if (isActiveAndEnabled && movementController != null)
-            {
-                movementController.OnMoveConfirmed -= RecordFrame;
-            }
-
-            movementController = controller;
-
-            if (isActiveAndEnabled && movementController != null)
-            {
-                movementController.OnMoveConfirmed += RecordFrame;
-            }
-        }
-
-        /// <summary>
-        /// Sets the transform whose world position is captured in recorded frames.
-        /// </summary>
-        /// <param name="target">The transform to sample for position.</param>
-        public void SetTrackedTransform(Transform target)
-        {
-            trackedTransform = target;
         }
 
         /// <summary>

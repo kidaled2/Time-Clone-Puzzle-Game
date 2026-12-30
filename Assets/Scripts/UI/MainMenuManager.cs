@@ -93,7 +93,7 @@ namespace TimeClone.UI
             for (int i = 0; i < levelCount; i++)
             {
                 int level = (first - 1 + i) % levelCount + 1;
-                if (!GameProgress.IsCompleted(LevelSelectPager.LevelScenePrefix + level))
+                if (LevelLock.IsOpen(level) && !GameProgress.IsCompleted(LevelSelectPager.LevelScenePrefix + level))
                 {
                     return level;
                 }

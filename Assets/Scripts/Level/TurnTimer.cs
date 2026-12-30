@@ -14,12 +14,6 @@ public class TurnTimer : MonoBehaviour
     public float TurnDuration => turnDuration;
     public bool IsRunning => isRunning;
 
-    public void StartTimer()
-    {
-        timeRemaining = turnDuration;
-        isRunning = true;
-    }
-
     public void ResumeTimer()
     {
         isRunning = true;

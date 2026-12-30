@@ -13,7 +13,6 @@ public class RampTile : MonoBehaviour
     [Tooltip("Player's standing Y while mounted on the ramp surface.")]
     [SerializeField] private float rampSurfaceY = 1.0f;
 
-
     [Tooltip("Required input direction to ascend. Opposite direction descends.")]
     [SerializeField] private Vector2 ascendDirection = Vector2.up;
 
@@ -21,25 +20,10 @@ public class RampTile : MonoBehaviour
     public float EntryY => entryY;
     public float RampSurfaceY => rampSurfaceY;
 
-
     /// <summary>
     /// Returns true if this input direction uses the ramp (ascending or descending).
     /// </summary>
     public bool CanUse(Vector2 inputDirection) => inputDirection == ascendDirection;
-
-    /// <summary>
-    /// Returns the target Y the actor should arrive at after using this ramp.
-    /// </summary>
-    public float GetTargetY(Vector2 inputDirection)
-    {
-        if (inputDirection == ascendDirection)
-        {
-            return exitY;
-        }
-
-        return entryY;
-    }
-
 
     private void OnTriggerEnter(Collider other)
     {

@@ -2,10 +2,6 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-#if DOTWEEN
-using DG.Tweening;
-#endif
-
 namespace TimeClone.Player
 {
     public sealed class PlayerMovementController : MonoBehaviour, IActorTag
@@ -35,7 +31,6 @@ namespace TimeClone.Player
         [Header("Ramp Stand Correction")]
         [SerializeField, Min(0.01f)] private float rampMountDuration = 0.2f;
 
-
         [Header("Blocked Feedback")]
         [SerializeField] private bool playBlockedBump = true;
         [SerializeField, Min(0f)] private float bumpDistance = 0.08f;
@@ -50,6 +45,7 @@ namespace TimeClone.Player
         private Coroutine rampCorrectionRoutine;
 
         private Rigidbody rb;
+        private Vector3 visualRestPosition;
         private int lastWalkClipIndex = -1;
         private int lastBumpClipIndex = -1;
 
@@ -61,12 +57,6 @@ namespace TimeClone.Player
 
         /// <summary>Seconds one grid step takes.</summary>
         public float StepDuration => movementSpeed > 0f ? gridStepDistance / movementSpeed : 0f;
-
-#if DOTWEEN
-        private Tween movementTween;
-        private Tween rotationTween;
-        private Tween bumpTween;
-#endif
 
         private void Awake()
         {
@@ -82,9 +72,11 @@ namespace TimeClone.Player
                 visualTransform = transform;
             }
 
+            visualRestPosition = visualTransform.localPosition;
+
             rb = GetComponent<Rigidbody>();
-            TryAssignWallLayerIfUnset();
-            TryAssignGroundLayerIfUnset();
+            wallLayerMask = ActorStep.MaskOrLayer(wallLayerMask, "Wall");
+            groundLayerMask = ActorStep.MaskOrLayer(groundLayerMask, "Ground");
 
             if (movementAudioSource == null)
             {
@@ -114,30 +106,6 @@ namespace TimeClone.Player
             isMoving = false;
         }
 
-        /// <summary>
-        /// Sets the input handler source used for movement events.
-        /// </summary>
-        /// <param name="handler">The input handler that emits move directions.</param>
-        public void SetInputHandler(PlayerInputHandler handler)
-        {
-            if (inputHandler == handler)
-            {
-                return;
-            }
-
-            if (isActiveAndEnabled && inputHandler != null)
-            {
-                inputHandler.OnMoveInput -= HandleMoveInput;
-            }
-
-            inputHandler = handler;
-
-            if (isActiveAndEnabled && inputHandler != null)
-            {
-                inputHandler.OnMoveInput += HandleMoveInput;
-            }
-        }
-
         
         /// <summary>
         /// Starts a smooth root-height correction when entering a ramp tile.
@@ -155,17 +123,6 @@ namespace TimeClone.Player
         {
             StopRampCorrection();
             rampCorrectionRoutine = StartCoroutine(SmoothYCorrection(entryY, rampMountDuration, true));
-        }
-
-        /// <summary>
-        /// Stops any active ramp correction and snaps the player root back to ground height.
-        /// </summary>
-        public void ResetRampCorrection()
-        {
-            StopRampCorrection();
-
-            Vector3 position = GetCurrentPosition();
-            MoveToPosition(new Vector3(position.x, groundFloorY, position.z));
         }
 
         /// <summary>
@@ -214,7 +171,7 @@ namespace TimeClone.Player
                 return;
             }
 
-            Vector3 worldDirection = GetIsometricDirection(inputDirection);
+            Vector3 worldDirection = ActorStep.ToWorldDirection(inputDirection);
             if (worldDirection.sqrMagnitude < Mathf.Epsilon)
             {
                 return;
@@ -232,8 +189,8 @@ namespace TimeClone.Player
                 currentPosition.y,
                 Mathf.Round(targetPosition.z));
 
-            RampTile currentRamp = GetRampAtPosition(currentPosition);
-            RampTile targetRamp = GetRampAtPosition(targetPosition);
+            RampTile currentRamp = ActorStep.FindRamp(currentPosition, groundFloorY);
+            RampTile targetRamp = ActorStep.FindRamp(targetPosition, groundFloorY);
             if (currentRamp != null && currentRamp.CanUse(inputDirection))
             {
                 targetPosition.y = currentRamp.ExitY;
@@ -251,7 +208,7 @@ namespace TimeClone.Player
                 targetPosition.y = GetFloorYAtTarget(new Vector3(targetPosition.x, 0f, targetPosition.z), currentPosition.y);
             }
 
-            PushableBox box = GetBoxAt(targetPosition);
+            PushableBox box = ActorStep.FindBox(targetPosition, groundFloorY + obstacleCheckVerticalOffset, obstacleCheckHalfExtents);
             if (box != null)
             {
                 if (CanWalkAcrossBox(box))
@@ -268,7 +225,7 @@ namespace TimeClone.Player
                     }
                 }
             }
-            else if (IsBlocked(targetPosition))
+            else if (ActorStep.IsBlocked(targetPosition, obstacleCheckVerticalOffset, obstacleCheckHalfExtents, wallLayerMask))
             {
                 TryPlayBlockedBump(worldDirection);
                 return;
@@ -296,47 +253,11 @@ namespace TimeClone.Player
                 }
             }
 
-            CollapsingTile.NotifyActorStep(this, currentPosition, finalPosition);
-            TimedSwitch.NotifyActorStep(this, currentPosition, finalPosition);
-            LaserGate.NotifyActorStep(this, currentPosition, finalPosition);
-            TeleporterPad.NotifyActorStep(this, currentPosition, finalPosition);
+            ActorStep.Notify(this, currentPosition, finalPosition);
 
             // The recording keeps the pad cell; a replaying clone resolves the twin itself.
             OnMoveConfirmed?.Invoke(inputDirection, targetPosition);
             StartMovement(targetPosition, worldDirection, finalPosition);
-        }
-
-        /// <summary>
-        /// Returns a PushableBox at the given world position, or null if none found.
-        /// </summary>
-        private PushableBox GetBoxAt(Vector3 position)
-        {
-            Vector3 checkCenter = new Vector3(
-                Mathf.Round(position.x),
-                groundFloorY + obstacleCheckVerticalOffset,
-                Mathf.Round(position.z));
-            Collider[] hits = Physics.OverlapBox(
-                checkCenter,
-                obstacleCheckHalfExtents,
-                Quaternion.identity,
-                ~0,
-                QueryTriggerInteraction.Ignore);
-
-            for (int i = 0; i < hits.Length; i++)
-            {
-                PushableBox box = hits[i].GetComponent<PushableBox>();
-                if (box == null)
-                {
-                    box = hits[i].GetComponentInParent<PushableBox>();
-                }
-
-                if (box != null)
-                {
-                    return box;
-                }
-            }
-
-            return null;
         }
 
         private bool CanWalkAcrossBox(PushableBox box)
@@ -349,7 +270,6 @@ namespace TimeClone.Player
             return box.StandingY;
         }
 
-
         private void StartMovement(Vector3 targetPosition, Vector3 worldDirection, Vector3 finalPosition)
         {
             if (movementSpeed <= 0f || gridStepDistance <= 0f)
@@ -360,45 +280,7 @@ namespace TimeClone.Player
             isMoving = true;
             PlayClip(walkClips, ref lastWalkClipIndex, walkVolume);
 
-#if DOTWEEN
-            StopMovement();
-
-            float moveDuration = gridStepDistance / movementSpeed;
-            Quaternion targetRotation = Quaternion.LookRotation(worldDirection, Vector3.up);
-
-            if (rb != null)
-            {
-                movementTween = rb
-                    .DOMove(targetPosition, moveDuration)
-                    .SetEase(Ease.InOutSine)
-                    .SetUpdate(useUnscaledTime)
-                    .OnComplete(() =>
-                    {
-                        rb.MovePosition(targetPosition);
-                        isMoving = false;
-                        movementTween = null;
-                    })
-                    .OnKill(() => movementTween = null);
-            }
-            else
-            {
-                movementTween = transform
-                    .DOMove(targetPosition, moveDuration)
-                    .SetEase(Ease.InOutSine)
-                    .SetUpdate(useUnscaledTime)
-                    .OnComplete(() =>
-                    {
-                        transform.position = targetPosition;
-                        isMoving = false;
-                        movementTween = null;
-                    })
-                    .OnKill(() => movementTween = null);
-            }
-
-            StartRotationTween(targetRotation);
-#else
             moveRoutine = StartCoroutine(MoveRoutine(targetPosition, worldDirection, finalPosition));
-#endif
         }
 
         private IEnumerator MoveRoutine(Vector3 targetPosition, Vector3 worldDirection, Vector3 finalPosition)
@@ -473,81 +355,6 @@ namespace TimeClone.Player
             }
         }
 
-#if DOTWEEN
-        private void StartRotationTween(Quaternion targetRotation)
-        {
-            if (visualTransform == null)
-            {
-                return;
-            }
-
-            if (rotationTween != null && rotationTween.IsActive())
-            {
-                rotationTween.Kill();
-                rotationTween = null;
-            }
-
-            float angle = Quaternion.Angle(visualTransform.rotation, targetRotation);
-            if (angle <= Mathf.Epsilon)
-            {
-                visualTransform.rotation = targetRotation;
-                return;
-            }
-
-            float rotationDuration = Mathf.Max(0.01f, angle / rotationSpeedDegreesPerSecond);
-            rotationTween = visualTransform
-                .DORotateQuaternion(targetRotation, rotationDuration)
-                .SetEase(Ease.OutSine)
-                .SetUpdate(useUnscaledTime)
-                .OnComplete(() => rotationTween = null)
-                .OnKill(() => rotationTween = null);
-        }
-#endif
-
-        /// <summary>
-        /// Checks if there is a usable RampTile at the actor's CURRENT position.
-        /// </summary>
-        private RampTile GetRampAtPosition(Vector3 position)
-        {
-            Vector3 checkCenter = new Vector3(Mathf.Round(position.x), groundFloorY, Mathf.Round(position.z)) + (Vector3.up * 0.2f);
-            Collider[] hits = Physics.OverlapBox(
-                checkCenter,
-                new Vector3(0.4f, 0.3f, 0.4f),
-                Quaternion.identity,
-                ~0,
-                QueryTriggerInteraction.Collide);
-
-            for (int i = 0; i < hits.Length; i++)
-            {
-                RampTile ramp = hits[i].GetComponent<RampTile>();
-                if (ramp == null)
-                {
-                    ramp = hits[i].GetComponentInParent<RampTile>();
-                }
-
-                if (ramp != null)
-                {
-                    return ramp;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Checks if there is a usable RampTile at the actor's CURRENT position.
-        /// </summary>
-        private RampTile GetRampAtCurrentPosition(Vector2 inputDirection)
-        {
-            RampTile ramp = GetRampAtPosition(GetCurrentPosition());
-            if (ramp != null && ramp.CanUse(inputDirection))
-            {
-                return ramp;
-            }
-
-            return null;
-        }
-
         /// <summary>
         /// When on upper floor, checks if there is an upper tile at the target x/z.
         /// If not, the actor drops to ground floor.
@@ -556,7 +363,7 @@ namespace TimeClone.Player
         {
             if (currentY >= upperFloorThresholdY)
             {
-                PushableBox boxAtTarget = GetBoxAt(targetXZ);
+                PushableBox boxAtTarget = ActorStep.FindBox(targetXZ, groundFloorY + obstacleCheckVerticalOffset, obstacleCheckHalfExtents);
                 if (boxAtTarget != null)
                 {
                     return GetBoxTopStandingY(boxAtTarget);
@@ -590,17 +397,6 @@ namespace TimeClone.Player
             return currentY;
         }
 
-        private bool IsBlocked(Vector3 targetPosition)
-        {
-            Vector3 checkCenter = targetPosition + (Vector3.up * obstacleCheckVerticalOffset);
-            return Physics.CheckBox(
-                checkCenter,
-                obstacleCheckHalfExtents,
-                Quaternion.identity,
-                wallLayerMask,
-                QueryTriggerInteraction.Ignore);
-        }
-
         private Vector3 GetCurrentPosition()
         {
             return rb != null ? rb.position : transform.position;
@@ -630,15 +426,6 @@ namespace TimeClone.Player
             visualTransform.rotation = Quaternion.RotateTowards(visualTransform.rotation, targetRotation, maxDegrees);
         }
 
-        private Vector3 GetIsometricDirection(Vector2 input)
-        {
-            if (input == Vector2.up) return new Vector3(0f, 0f, 1f);
-            if (input == Vector2.down) return new Vector3(0f, 0f, -1f);
-            if (input == Vector2.left) return new Vector3(-1f, 0f, 0f);
-            if (input == Vector2.right) return new Vector3(1f, 0f, 0f);
-            return Vector3.zero;
-        }
-
         private void SnapToGrid()
         {
             Vector3 pos = transform.position;
@@ -663,43 +450,16 @@ namespace TimeClone.Player
 
         private void StartBlockedBump(Vector3 worldDirection)
         {
-#if DOTWEEN
             StopBump();
 
-            Vector3 startLocalPosition = visualTransform.localPosition;
-            Vector3 localBumpOffset = visualTransform.InverseTransformDirection(-worldDirection).normalized * bumpDistance;
-            Vector3 peakLocalPosition = startLocalPosition + localBumpOffset;
-            float halfDuration = bumpDuration * 0.5f;
-
-            bumpTween = DOTween.Sequence()
-                .SetUpdate(useUnscaledTime)
-                .Append(visualTransform.DOLocalMove(peakLocalPosition, halfDuration).SetEase(Ease.OutSine))
-                .Append(visualTransform.DOLocalMove(startLocalPosition, halfDuration).SetEase(Ease.InSine))
-                .OnComplete(() => bumpTween = null)
-                .OnKill(() =>
-                {
-                    if (visualTransform != null)
-                    {
-                        visualTransform.localPosition = startLocalPosition;
-                    }
-
-                    bumpTween = null;
-                });
-#else
-            if (bumpRoutine != null)
-            {
-                StopCoroutine(bumpRoutine);
-            }
-
             bumpRoutine = StartCoroutine(BumpRoutine(worldDirection));
-#endif
         }
 
         private IEnumerator BumpRoutine(Vector3 worldDirection)
         {
-            Vector3 startLocalPosition = visualTransform.localPosition;
-            Vector3 localBumpOffset = visualTransform.InverseTransformDirection(-worldDirection) * bumpDistance;
-            Vector3 peakLocalPosition = startLocalPosition + localBumpOffset;
+            // The offset lives in the parent's space, so the recoil points away from the obstacle whichever way the robot faces.
+            Vector3 recoil = visualTransform.parent.InverseTransformDirection(-worldDirection) * bumpDistance;
+            Vector3 peakLocalPosition = visualRestPosition + recoil;
 
             float halfDuration = bumpDuration * 0.5f;
             float bumpSpeed = bumpDistance / Mathf.Max(halfDuration, 0.0001f);
@@ -720,28 +480,16 @@ namespace TimeClone.Player
                 float deltaTime = useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
                 elapsed += deltaTime;
                 float maxDistanceDelta = bumpSpeed * deltaTime;
-                visualTransform.localPosition = Vector3.MoveTowards(visualTransform.localPosition, startLocalPosition, maxDistanceDelta);
+                visualTransform.localPosition = Vector3.MoveTowards(visualTransform.localPosition, visualRestPosition, maxDistanceDelta);
                 yield return null;
             }
 
-            visualTransform.localPosition = startLocalPosition;
+            visualTransform.localPosition = visualRestPosition;
             bumpRoutine = null;
         }
 
         private void StopMovement()
         {
-#if DOTWEEN
-            if (movementTween != null && movementTween.IsActive())
-            {
-                movementTween.Kill();
-            }
-
-            if (rotationTween != null && rotationTween.IsActive())
-            {
-                rotationTween.Kill();
-            }
-#endif
-
             if (moveRoutine != null)
             {
                 StopCoroutine(moveRoutine);
@@ -751,20 +499,13 @@ namespace TimeClone.Player
 
         private void StopBump()
         {
-#if DOTWEEN
-            if (bumpTween != null && bumpTween.IsActive())
-            {
-                bumpTween.Kill();
-            }
-#endif
-
             if (bumpRoutine != null)
             {
                 StopCoroutine(bumpRoutine);
                 bumpRoutine = null;
+                visualTransform.localPosition = visualRestPosition;
             }
         }
-
 
         
         private void StopRampCorrection()
@@ -813,34 +554,6 @@ namespace TimeClone.Player
             rampCorrectionRoutine = null;
         }
 
-        private void TryAssignWallLayerIfUnset()
-        {
-            if (wallLayerMask.value != 0)
-            {
-                return;
-            }
-
-            int wallLayer = LayerMask.NameToLayer("Wall");
-            if (wallLayer >= 0)
-            {
-                wallLayerMask = 1 << wallLayer;
-            }
-        }
-
-        private void TryAssignGroundLayerIfUnset()
-        {
-            if (groundLayerMask.value != 0)
-            {
-                return;
-            }
-
-            int groundLayer = LayerMask.NameToLayer("Ground");
-            if (groundLayer >= 0)
-            {
-                groundLayerMask = 1 << groundLayer;
-            }
-        }
-
         /// <summary>Plays a random take, never the same one twice in a row.</summary>
         private void PlayClip(AudioClip[] clips, ref int lastIndex, float volume)
         {
@@ -875,15 +588,4 @@ namespace TimeClone.Player
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
 

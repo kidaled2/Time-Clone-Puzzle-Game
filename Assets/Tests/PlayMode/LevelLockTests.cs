@@ -71,6 +71,17 @@ namespace TemporalEcho.Tests
             Assert.That(LevelButton(15).interactable, Is.False);
         }
 
+        [Test]
+        public void ContinueNeverOpensALockedLevel()
+        {
+            // A save from a version without locks can end on any level.
+            GameType("GameProgress").GetProperty("LastPlayedLevel").SetValue(null, 29);
+            AllOpen.SetValue(null, false);
+            Complete("Level_1");
+            Type menu = Type.GetType("TimeClone.UI.MainMenuManager, Assembly-CSharp", true);
+            Assert.That(menu.GetMethod("GetContinueLevel").Invoke(null, null), Is.EqualTo(2));
+        }
+
         private static Button LevelButton(int level)
         {
             GameObject button = GameObject.Find("LevelButton_" + level);

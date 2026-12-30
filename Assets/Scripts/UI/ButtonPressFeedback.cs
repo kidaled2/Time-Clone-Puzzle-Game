@@ -3,10 +3,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-#if DOTWEEN
-using DG.Tweening;
-#endif
-
 namespace TimeClone.UI
 {
     [RequireComponent(typeof(Button))]
@@ -38,10 +34,6 @@ namespace TimeClone.UI
         private Coroutine scaleRoutine;
         private Coroutine pulseRoutine;
         private bool isPointerDown;
-
-#if DOTWEEN
-        private Tween pulseTween;
-#endif
 
         private void Awake()
         {
@@ -234,40 +226,18 @@ namespace TimeClone.UI
             StopIdlePulse();
             baseImageColor = buttonImage.color;
 
-#if DOTWEEN
-            Color pulseTarget = baseImageColor;
-            pulseTarget.a = idlePulseMaxAlpha;
-            Color pulseStart = baseImageColor;
-            pulseStart.a = idlePulseMinAlpha;
-            buttonImage.color = pulseStart;
-            pulseTween = buttonImage
-                .DOColor(pulseTarget, idlePulseDuration * 0.5f)
-                .SetEase(Ease.InOutSine)
-                .SetLoops(-1, LoopType.Yoyo)
-                .SetUpdate(true);
-#else
             pulseRoutine = StartCoroutine(IdlePulseRoutine());
-#endif
         }
 
         private void StopIdlePulse()
         {
-#if DOTWEEN
-            if (pulseTween != null && pulseTween.IsActive())
-            {
-                pulseTween.Kill();
-                pulseTween = null;
-            }
-#else
             if (pulseRoutine != null)
             {
                 StopCoroutine(pulseRoutine);
                 pulseRoutine = null;
             }
-#endif
         }
 
-#if !DOTWEEN
         private IEnumerator IdlePulseRoutine()
         {
             float elapsed = 0f;
@@ -282,6 +252,5 @@ namespace TimeClone.UI
                 yield return null;
             }
         }
-#endif
     }
 }

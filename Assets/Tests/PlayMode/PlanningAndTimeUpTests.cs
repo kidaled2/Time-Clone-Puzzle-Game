@@ -102,6 +102,18 @@ namespace TemporalEcho.Tests
             Assert.That(Get<bool>(Find("LevelResetManager"), "IsPlanning"), Is.True, "The restart opens in planning.");
         }
 
+        [UnityTest]
+        public IEnumerator RunningOutOfTimeBetweenTwoTurnsShowsTheFailureCard()
+        {
+            yield return LoadLevel(1);
+            yield return Press(Key.W);
+            MonoBehaviour timer = Find("TurnTimer");
+            timer.GetType().GetField("timeRemaining", Instance).SetValue(timer, 0.15f);
+            yield return Press(Key.R);
+            yield return new WaitForSeconds(0.6f);
+            Assert.That(Get<bool>(Find("TimeUpBanner"), "IsShown"), Is.True, "The level must not wait for a move that cannot win.");
+        }
+
         private IEnumerator LoadLevel(int buildIndex)
         {
             yield return SceneManager.LoadSceneAsync(buildIndex, LoadSceneMode.Single);

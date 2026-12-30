@@ -38,7 +38,6 @@ public class PushableBox : MonoBehaviour
     private Collider[] colliders;
     private Renderer[] renderers;
 
-    public float TopSurfaceY => transform.position.y + 0.5f;
     public float StandingY => transform.position.y + 1.0f;
 
     /// <summary>True once the box fell into a collapsed tile; it is out of play until the next turn reset.</summary>

@@ -3,6 +3,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -41,6 +42,39 @@ namespace TemporalEcho.Tests
             // The bump is shorter and lower than a step, so it needs a slightly higher peak to sound as loud.
             float ratio = Loudest("bumpClips") * Field<float>("bumpVolume") / (Loudest("walkClips") * Field<float>("walkVolume"));
             Assert.That(ratio, Is.InRange(0.8f, 1.8f));
+        }
+
+        [UnityTest]
+        public IEnumerator RepeatedBumpsLeaveTheRobotOnItsCell()
+        {
+            yield return Load();
+            Transform visual = Field<Transform>("visualTransform");
+            Vector3 rest = visual.localPosition;
+            yield return MoveAt(Key.S, 6, 0.03f);
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(Vector3.Distance(visual.localPosition, rest), Is.LessThan(0.001f), "The robot drifted off its cell.");
+        }
+
+        [UnityTest]
+        public IEnumerator ABumpRecoilsAwayFromTheObstacleWhicheverWayTheRobotFaces()
+        {
+            yield return Load();
+            yield return Move(Key.D);
+            Transform visual = Field<Transform>("visualTransform");
+            Vector3 rest = visual.position;
+            Vector3 furthest = Vector3.zero;
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.D));
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
+            float deadline = Time.time + 0.3f;
+            while (Time.time < deadline)
+            {
+                Vector3 offset = visual.position - rest;
+                if (offset.sqrMagnitude > furthest.sqrMagnitude) furthest = offset;
+                yield return null;
+            }
+
+            Assert.That(furthest.x, Is.LessThan(-0.005f), "The door is to the right, so the recoil goes left.");
+            Assert.That(Mathf.Abs(furthest.z), Is.LessThan(0.002f));
         }
 
         private IEnumerator Load()

@@ -209,6 +209,18 @@ public class LevelResetManager : MonoBehaviour
 
         yield return new WaitForSeconds(0.3f);
 
+        // Stopped first: a destroyed clone still runs until the end of the frame and could push a box that was just reset.
+        for (int i = 0; i < activeClones.Count; i++)
+        {
+            if (activeClones[i] != null)
+            {
+                activeClones[i].StopReplay();
+                Destroy(activeClones[i].gameObject);
+            }
+        }
+
+        activeClones.Clear();
+
         for (int i = 0; i < allPlates.Count; i++)
         {
             if (allPlates[i] != null)
@@ -232,16 +244,6 @@ public class LevelResetManager : MonoBehaviour
                 allBoxes[i].ResetBox();
             }
         }
-
-        for (int i = 0; i < activeClones.Count; i++)
-        {
-            if (activeClones[i] != null)
-            {
-                Destroy(activeClones[i].gameObject);
-            }
-        }
-
-        activeClones.Clear();
 
         if (player != null)
         {
@@ -282,6 +284,12 @@ public class LevelResetManager : MonoBehaviour
 
         StartTurn();
         isResetting = false;
+
+        // The clock keeps running while the board rewinds, so it can end between two turns.
+        if (turnTimer != null && turnTimer.TimeRemaining <= 0f)
+        {
+            OnTurnTimerExpired();
+        }
     }
 
     private void OnTurnTimerExpired()

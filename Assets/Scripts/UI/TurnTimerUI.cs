@@ -2,10 +2,6 @@ using TMPro;
 using System.Collections;
 using UnityEngine;
 
-#if DOTWEEN
-using DG.Tweening;
-#endif
-
 public class TurnTimerUI : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI timerText;
@@ -25,10 +21,6 @@ public class TurnTimerUI : MonoBehaviour
     private int lastCriticalPulseSecond = int.MinValue;
     private Coroutine punchRoutine;
     private int displayedSeconds = int.MinValue;
-
-#if DOTWEEN
-    private Tween punchTween;
-#endif
 
     private void Awake()
     {
@@ -99,28 +91,14 @@ public class TurnTimerUI : MonoBehaviour
 
         lastCriticalPulseSecond = seconds;
 
-#if DOTWEEN
-        if (punchTween != null && punchTween.IsActive())
-        {
-            punchTween.Kill();
-        }
-
-        timerRectTransform.localScale = Vector3.one;
-        punchTween = timerRectTransform
-            .DOPunchScale(Vector3.one * criticalPunchScale, 0.35f, 8, 0.75f)
-            .SetUpdate(false)
-            .OnComplete(() => punchTween = null);
-#else
         if (punchRoutine != null)
         {
             StopCoroutine(punchRoutine);
         }
 
         punchRoutine = StartCoroutine(PunchRoutine());
-#endif
     }
 
-#if !DOTWEEN
     private IEnumerator PunchRoutine()
     {
         float elapsed = 0f;
@@ -138,5 +116,4 @@ public class TurnTimerUI : MonoBehaviour
         timerRectTransform.localScale = Vector3.one;
         punchRoutine = null;
     }
-#endif
 }
