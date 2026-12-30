@@ -1,25 +1,60 @@
 using System.IO;
 using TimeClone.Ads;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 /// <summary>
-/// Builds the signed app bundle for Google Play. Test ads are for the closed test; live ads are for production only.
+/// Two versions of one project. The test version is an APK for the developer's phone: every level is open, and its own
+/// name and package let it sit beside the real game. The release is the signed app bundle for Google Play with locked
+/// levels: test ads are for the closed test, live ads for production only.
 /// </summary>
 public static class ReleaseBuilder
 {
     private const string Folder = "Builds/GooglePlay";
     private const string AdSettingsPath = "Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset";
     private const string AppIdField = "adMobAndroidAppId";
+    private const string PackageName = "com.kidaled.temporalecho";
+    private const string TestVersionPath = "Builds/Test/TemporalEcho-test.apk";
 
-    [MenuItem("Temporal Echo/Release/Build App Bundle (test ads)")]
+    /// <summary>Signed with Unity's debug key, so it needs no password.</summary>
+    [MenuItem("Temporal Echo/Release/Build Test Version (phone, all levels open)")]
+    public static void BuildTestVersion()
+    {
+        string product = PlayerSettings.productName;
+        string package = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+        bool wasSigned = PlayerSettings.Android.useCustomKeystore;
+        bool wasBundle = EditorUserBuildSettings.buildAppBundle;
+        Directory.CreateDirectory(Path.GetDirectoryName(TestVersionPath));
+        try
+        {
+            PlayerSettings.productName = product + " TEST";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageName + ".test");
+            PlayerSettings.Android.useCustomKeystore = false;
+            EditorUserBuildSettings.buildAppBundle = false;
+            if (BuildPlayer(TestVersionPath, BuildOptions.CompressWithLz4, "TEMPORAL_ECHO_TEST_VERSION"))
+            {
+                Debug.Log("Test version built: " + Path.GetFullPath(TestVersionPath));
+            }
+        }
+        finally
+        {
+            PlayerSettings.productName = product;
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, package);
+            PlayerSettings.Android.useCustomKeystore = wasSigned;
+            EditorUserBuildSettings.buildAppBundle = wasBundle;
+            AssetDatabase.SaveAssets();
+        }
+    }
+
+    [MenuItem("Temporal Echo/Release/Build Release (closed test, test ads)")]
     private static void BuildWithTestAds()
     {
         Build(false);
     }
 
-    [MenuItem("Temporal Echo/Release/Build App Bundle (live ads)")]
+    [MenuItem("Temporal Echo/Release/Build Release (live ads)")]
     private static void BuildWithLiveAds()
     {
         Build(true);
@@ -28,6 +63,11 @@ public static class ReleaseBuilder
     /// <summary>Returns the reason a release cannot be built, or null.</summary>
     public static string FindProblem(bool liveAds)
     {
+        if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != PackageName)
+        {
+            return "Set the package name back to " + PackageName + " in Project Settings > Player.";
+        }
+
         if (!PlayerSettings.Android.useCustomKeystore || !File.Exists(PlayerSettings.Android.keystoreName))
         {
             return "Choose the upload keystore in Project Settings > Player > Publishing Settings.";
@@ -70,16 +110,7 @@ public static class ReleaseBuilder
             // Without this Unity writes an APK that is only named .aab.
             EditorUserBuildSettings.buildAppBundle = true;
             SetAppId(liveAds ? AdIds.LiveApp : AdIds.TestApp);
-            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
-            {
-                scenes = EditorBuildSettingsScene.GetActiveSceneList(EditorBuildSettings.scenes),
-                locationPathName = path,
-                target = BuildTarget.Android,
-                targetGroup = BuildTargetGroup.Android,
-                extraScriptingDefines = liveAds ? new[] { "TEMPORAL_ECHO_LIVE_ADS" } : new string[0]
-            });
-
-            if (report.summary.result == BuildResult.Succeeded)
+            if (BuildPlayer(path, BuildOptions.None, liveAds ? new[] { "TEMPORAL_ECHO_LIVE_ADS" } : new string[0]))
             {
                 // Google Play refuses a version code it has seen before.
                 PlayerSettings.Android.bundleVersionCode = versionCode + 1;
@@ -92,6 +123,20 @@ public static class ReleaseBuilder
             SetAppId(AdIds.TestApp);
             AssetDatabase.SaveAssets();
         }
+    }
+
+    private static bool BuildPlayer(string path, BuildOptions options, params string[] defines)
+    {
+        BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = EditorBuildSettingsScene.GetActiveSceneList(EditorBuildSettings.scenes),
+            locationPathName = path,
+            target = BuildTarget.Android,
+            targetGroup = BuildTargetGroup.Android,
+            options = options,
+            extraScriptingDefines = defines
+        });
+        return report.summary.result == BuildResult.Succeeded;
     }
 
     private static void SetAppId(string appId)

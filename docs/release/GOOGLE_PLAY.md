@@ -14,10 +14,15 @@ Unity şifreleri kapanınca unutur; sürüm almadan önce Publishing Settings'te
 
 ## 2. Sürüm alma
 
-- Kapalı test: **Temporal Echo > Release > Build App Bundle (test ads)**
-- Yayın: **Temporal Echo > Release > Build App Bundle (live ads)**
+| Menü (Temporal Echo > Release) | Ne için | Bölümler | Reklam |
+|---|---|---|---|
+| **Build Test Version (phone, all levels open)** | Kendi telefonunuz | Hepsi açık | Deneme |
+| **Build Release (closed test, test ads)** | Google Play kapalı test | Sırayla açılır | Deneme |
+| **Build Release (live ads)** | Google Play yayın | Sırayla açılır | Gerçek |
 
-Dosya `Builds/GooglePlay/` içine yazılır. Her başarılı derlemeden sonra sürüm kodu bir artar. Gerçek reklamlı sürüm, kimlikler ve gizlilik adresi `Assets/Scripts/Ads/AdIds.cs` içine yazılmadan alınamaz. Bunların dışındaki bütün derlemeler Google'ın test reklamlarını kullanır.
+Test sürümü şifre istemez, telefonda "Temporal Echo TEST" adıyla yayın sürümünün yanında durur (`com.kidaled.temporalecho.test`) ve `Builds/Test/TemporalEcho-test.apk` dosyasına yazılır. Google Play'e yüklenmez.
+
+Yayın paketleri `Builds/GooglePlay/` içine yazılır. Her başarılı derlemeden sonra sürüm kodu bir artar. Gerçek reklamlı sürüm, kimlikler ve gizlilik adresi `Assets/Scripts/Ads/AdIds.cs` içine yazılmadan alınamaz. Bunların dışındaki bütün derlemeler Google'ın test reklamlarını kullanır.
 
 ## 3. Web sitesi
 
@@ -37,7 +42,7 @@ Gerekli, çünkü mağaza gizlilik politikası adresi, AdMob da `app-ads.txt` is
 4. Privacy & messaging > European regulations: mesajı oluşturup **yayınlayın**. Yayınlanmadan oyunda izin penceresi çıkmaz.
 5. Yayındaki oyunda kendi reklamlarınıza dokunmayın.
 
-Oyundaki kural: Bölüm 1–3'te ve eğitimde reklam yok; sonra en az 3 bölüm ve 150 saniye arayla, yalnızca bölüm bitince. Tekrar denemelerde reklam çıkmaz. Değerler `InterstitialSchedule.cs` içinde.
+Oyundaki kural: Bölüm 1–3'te ve eğitimde reklam yok; sonra en az 3 bölüm ve 150 saniye arayla, sonuç ekranında bir tuşa basınca. Başarısız denemeler sayacı ilerletmez, ama süresi gelmiş reklam o ekrandan sonra da çıkabilir. Değerler `InterstitialSchedule.cs` içinde.
 
 ## 5. Play Console beyanları
 
@@ -102,7 +107,6 @@ Google üç başlıkta soru sorar. Test sırasında şunları not edin:
 
 ## Yayından önce
 
-- [ ] Bölüm kilidi (T23) açılacak mı, karar verin.
 - [ ] Bütün bölümleri gerçek telefonda bir kez oynayın.
 - [ ] `AdIds.cs` dolu, gizlilik adresi açılıyor.
 - [ ] İzin penceresi AB test ayarıyla bir kez görüldü.

@@ -2,7 +2,7 @@ namespace TimeClone.Ads
 {
     /// <summary>
     /// AdMob identifiers. Every build uses Google's public test ads unless it is made with
-    /// Temporal Echo/Release/Build App Bundle (live ads); clicking live ads during development can get the account banned.
+    /// Temporal Echo/Release/Build Release (live ads); clicking live ads during development can get the account banned.
     /// </summary>
     public static class AdIds
     {

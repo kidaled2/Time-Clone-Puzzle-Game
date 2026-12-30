@@ -16,8 +16,6 @@ namespace TemporalEcho.Tests
         private GameInputScope inputScope;
         private Keyboard keyboard;
         private Touchscreen touchscreen;
-        private FieldInfo levelSelectMode;
-        private bool originalLevelSelectMode;
         private bool touch;
         private int touchId;
 
@@ -25,11 +23,6 @@ namespace TemporalEcho.Tests
         public void SetUp()
         {
             inputScope = new GameInputScope();
-            var menuType = System.AppDomain.CurrentDomain.GetAssemblies()
-                .Select(a => a.GetType("TimeClone.UI.MainMenuManager")).First(t => t != null);
-            levelSelectMode = menuType.GetField("enteredViaLevelSelect");
-            originalLevelSelectMode = (bool)levelSelectMode.GetValue(null);
-            levelSelectMode.SetValue(null, false);
         }
 
         [TearDown]
@@ -37,7 +30,6 @@ namespace TemporalEcho.Tests
         {
             if (keyboard != null) InputSystem.RemoveDevice(keyboard);
             if (touchscreen != null) InputSystem.RemoveDevice(touchscreen);
-            levelSelectMode?.SetValue(null, originalLevelSelectMode);
             inputScope?.Dispose();
             Time.timeScale = 1f;
         }
@@ -63,7 +55,6 @@ namespace TemporalEcho.Tests
             button.onClick.Invoke();
             yield return null;
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Level_" + level));
-            Assert.That((bool)levelSelectMode.GetValue(null), Is.True);
         }
 
         protected IEnumerator StartCloneTurn()

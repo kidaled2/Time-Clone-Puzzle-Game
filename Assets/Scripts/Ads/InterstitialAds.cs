@@ -9,7 +9,7 @@ using UnityEngine;
 namespace TimeClone.Ads
 {
     /// <summary>
-    /// Asks for ad consent where the law requires it, keeps one interstitial ready and shows it between levels when
+    /// Asks for ad consent where the law requires it, keeps one interstitial ready and shows it after result screens when
     /// <see cref="InterstitialSchedule"/> allows. Without a connection the game simply continues.
     /// </summary>
     public sealed class InterstitialAds : MonoBehaviour
@@ -67,22 +67,31 @@ namespace TimeClone.Ads
             }
         }
 
-        /// <summary>Counts the completed level and, when one is due and ready, shows an ad until it is closed.</summary>
-        public static IEnumerator ShowAfterLevel(string sceneName)
+        public static void CountCompletedLevel(string sceneName)
         {
-            if (instance == null)
+            if (instance != null)
             {
-                yield break;
+                instance.schedule.CompleteLevel(LevelNumber(sceneName));
+                instance.SaveSchedule();
             }
+        }
 
-            int level;
-            LevelSelectPager.TryParseLevel(sceneName, LevelSelectPager.LevelScenePrefix, out level);
-            bool due = instance.schedule.CompleteLevel(level, Time.realtimeSinceStartup);
-            instance.SaveSchedule();
-            if (due && instance.HasAd)
+        /// <summary>When an ad is due after the level's result screen and ready, shows it until it is closed.</summary>
+        public static IEnumerator ShowIfDue(string sceneName)
+        {
+            if (instance != null
+                && instance.schedule.IsDue(LevelNumber(sceneName), Time.realtimeSinceStartup)
+                && instance.HasAd)
             {
                 yield return instance.Show();
             }
+        }
+
+        private static int LevelNumber(string sceneName)
+        {
+            int level;
+            LevelSelectPager.TryParseLevel(sceneName, LevelSelectPager.LevelScenePrefix, out level);
+            return level;
         }
 
         private bool HasAd

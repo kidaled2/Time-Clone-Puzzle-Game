@@ -23,7 +23,7 @@ namespace TemporalEcho.Tests
         [SetUp]
         public void RouteInputToGame()
         {
-            inputScope = new GameInputScope();
+            inputScope = new GameInputScope(false);
         }
 
         [TearDown]
@@ -83,7 +83,7 @@ namespace TemporalEcho.Tests
             yield return Move(Key.W, 5);
             yield return new WaitForSeconds(0.6f);
             yield return Move(Key.W, 2);
-            // The last step reaches the exit; its completion sequence holds input off until the next scene loads.
+            // The last step reaches the exit; the completion card holds input off until the next scene loads.
             yield return new WaitForSeconds(0.1f);
             Assert.That(SceneManager.GetActiveScene().buildIndex, Is.EqualTo(1));
 
@@ -100,6 +100,8 @@ namespace TemporalEcho.Tests
             Assert.That(Vector3.Distance(player.transform.position, before), Is.LessThan(0.01f),
                 "A key pressed after resuming at the exit must not move the player.");
 
+            yield return new WaitForSeconds(0.5f);
+            ButtonNamed("NextLevelButton").onClick.Invoke();
             yield return WaitFor(() => SceneManager.GetActiveScene().buildIndex == 2, "Completion should still load the next level.");
         }
 

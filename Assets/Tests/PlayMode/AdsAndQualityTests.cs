@@ -25,6 +25,18 @@ namespace TemporalEcho.Tests
         }
 
         [Test]
+        public void AFailedLevelShowsADueAdButDoesNotCount()
+        {
+            object schedule = NewSchedule(0f, 2);
+            Assert.That(Call(schedule, "IsDue", 10, LongAfter), Is.False);
+            Assert.That(Call(schedule, "IsDue", 10, LongAfter), Is.False, "asking must not count");
+
+            schedule = NewSchedule(0f, 3);
+            Assert.That(Call(schedule, "IsDue", 2, LongAfter), Is.False, "never in the first levels");
+            Assert.That(Call(schedule, "IsDue", 10, LongAfter), Is.True);
+        }
+
+        [Test]
         public void EveryThirdLevelMayShowAnAd()
         {
             object schedule = NewSchedule(0f, 0);
@@ -79,7 +91,8 @@ namespace TemporalEcho.Tests
 
         private static bool Complete(object schedule, int level, float now)
         {
-            return (bool)Call(schedule, "CompleteLevel", level, now);
+            Call(schedule, "CompleteLevel", level);
+            return (bool)Call(schedule, "IsDue", level, now);
         }
 
         private static object Call(object target, string method, params object[] arguments)

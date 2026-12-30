@@ -1,8 +1,8 @@
 namespace TimeClone.Ads
 {
     /// <summary>
-    /// Decides when a completed level may be followed by a full-screen ad. Retries, the tutorial and the first levels
-    /// never trigger one.
+    /// Decides when the press that leaves a result screen may be followed by a full-screen ad. Only completed levels
+    /// count towards one; the tutorial and the first levels never show one.
     /// </summary>
     public sealed class InterstitialSchedule
     {
@@ -22,16 +22,19 @@ namespace TimeClone.Ads
             CompletedLevels = completedLevels;
         }
 
-        /// <summary>Counts a completed level (0 for the tutorial) and returns true when an ad is due after it.</summary>
-        public bool CompleteLevel(int level, float now)
+        /// <summary>Counts a completed level; 0 is the tutorial.</summary>
+        public void CompleteLevel(int level)
         {
-            if (level <= FirstLevelsWithoutAds)
+            if (level > FirstLevelsWithoutAds)
             {
-                return false;
+                CompletedLevels++;
             }
+        }
 
-            CompletedLevels++;
-            return CompletedLevels >= LevelsBetweenAds && now - lastAdTime >= MinimumSecondsBetweenAds;
+        /// <summary>True when an ad may follow the result screen of the given level.</summary>
+        public bool IsDue(int level, float now)
+        {
+            return level > FirstLevelsWithoutAds && CompletedLevels >= LevelsBetweenAds && now - lastAdTime >= MinimumSecondsBetweenAds;
         }
 
         /// <summary>Only an ad that was really shown starts a new wait.</summary>

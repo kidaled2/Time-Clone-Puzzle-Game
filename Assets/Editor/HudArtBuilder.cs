@@ -349,16 +349,8 @@ public static class HudArtBuilder
             : new GameObject("LevelCompletePanel", typeof(RectTransform)).GetComponent<RectTransform>();
         root.SetParent(canvas, false);
         Stretch(root);
-
-        var group = root.GetComponent<CanvasGroup>();
-        if (group == null)
-        {
-            group = root.gameObject.AddComponent<CanvasGroup>();
-        }
-
-        group.alpha = 0f;
-        group.interactable = false;
-        group.blocksRaycasts = false;
+        StyleResultBackdrop(root, 0.3f);
+        CanvasGroup group = EnsureResultGroup(root);
 
         Transform cardTransform = root.Find("Card");
         RectTransform card = cardTransform != null
@@ -369,7 +361,7 @@ public static class HudArtBuilder
         card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.24f);
         card.pivot = new Vector2(0.5f, 0.5f);
         card.anchoredPosition = Vector2.zero;
-        card.sizeDelta = new Vector2(700f, 190f);
+        card.sizeDelta = new Vector2(1120f, 320f);
         card.GetComponent<Image>().raycastTarget = false;
         StylePanel(card, frame, fill, ExitGreen, CardFrameScale);
         card.GetComponent<Image>().color = new Color(Navy.r, Navy.g, Navy.b, 0.92f);
@@ -390,7 +382,7 @@ public static class HudArtBuilder
         timeRect.anchorMin = new Vector2(0f, 0f);
         timeRect.anchorMax = new Vector2(1f, 0f);
         timeRect.pivot = new Vector2(0.5f, 0f);
-        timeRect.anchoredPosition = new Vector2(0f, 30f);
+        timeRect.anchoredPosition = new Vector2(0f, 162f);
         timeRect.sizeDelta = new Vector2(-40f, 48f);
         time.characterSpacing = 6f;
         time.alignment = TextAlignmentOptions.Center;
@@ -399,7 +391,7 @@ public static class HudArtBuilder
         var bestRect = (RectTransform)best.transform;
         bestRect.anchorMin = bestRect.anchorMax = new Vector2(1f, 0f);
         bestRect.pivot = new Vector2(1f, 0f);
-        bestRect.anchoredPosition = new Vector2(-40f, 38f);
+        bestRect.anchoredPosition = new Vector2(-150f, 170f);
         bestRect.sizeDelta = new Vector2(170f, 34f);
         best.fontStyle = FontStyles.Bold;
         best.characterSpacing = 6f;
@@ -416,6 +408,9 @@ public static class HudArtBuilder
         serialized.FindProperty("card").objectReferenceValue = card;
         serialized.FindProperty("timeLabel").objectReferenceValue = time;
         serialized.FindProperty("newBestBadge").objectReferenceValue = best.gameObject;
+        serialized.FindProperty("revealDuration").floatValue = 0.25f;
+        serialized.FindProperty("startScale").floatValue = 0.86f;
+        BuildResultButtons(serialized, canvas, card, true);
         serialized.ApplyModifiedPropertiesWithoutUndo();
 
         root.gameObject.SetActive(false);
@@ -596,7 +591,7 @@ public static class HudArtBuilder
         serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    /// <summary>Full-screen "time's up" failure card; LevelResetManager shows it before restarting.</summary>
+    /// <summary>Full-screen "time's up" failure card with restart and main menu buttons.</summary>
     private static void BuildTimeUpBanner(Transform canvas, Sprite frame, Sprite fill)
     {
         Color failRed = new Color(1f, 0.3f, 0.3f, 1f);
@@ -606,21 +601,8 @@ public static class HudArtBuilder
             : new GameObject("TimeUpPanel", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
         root.SetParent(canvas, false);
         Stretch(root);
-        var backdrop = root.GetComponent<Image>();
-        backdrop.sprite = null;
-        backdrop.color = new Color(0.01f, 0.01f, 0.04f, 0.6f);
-        // Blocks taps on the board and HUD while the level restarts.
-        backdrop.raycastTarget = true;
-
-        var group = root.GetComponent<CanvasGroup>();
-        if (group == null)
-        {
-            group = root.gameObject.AddComponent<CanvasGroup>();
-        }
-
-        group.alpha = 0f;
-        group.interactable = false;
-        group.blocksRaycasts = true;
+        StyleResultBackdrop(root, 0.6f);
+        CanvasGroup group = EnsureResultGroup(root);
 
         Transform cardTransform = root.Find("Card");
         RectTransform card = cardTransform != null
@@ -630,7 +612,7 @@ public static class HudArtBuilder
         card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f);
         card.pivot = new Vector2(0.5f, 0.5f);
         card.anchoredPosition = Vector2.zero;
-        card.sizeDelta = new Vector2(700f, 200f);
+        card.sizeDelta = new Vector2(800f, 340f);
         card.GetComponent<Image>().raycastTarget = false;
         StylePanel(card, frame, fill, failRed, CardFrameScale);
         card.GetComponent<Image>().color = new Color(Navy.r, Navy.g, Navy.b, 0.95f);
@@ -646,12 +628,12 @@ public static class HudArtBuilder
         title.characterSpacing = 10f;
         title.alignment = TextAlignmentOptions.Center;
 
-        TextMeshProUGUI body = EnsureText(card, "Body", "LEVEL FAILED - RESTARTING", 28f, failRed);
+        TextMeshProUGUI body = EnsureText(card, "Body", "LEVEL FAILED", 28f, failRed);
         var bodyRect = (RectTransform)body.transform;
         bodyRect.anchorMin = new Vector2(0f, 0f);
         bodyRect.anchorMax = new Vector2(1f, 0f);
         bodyRect.pivot = new Vector2(0.5f, 0f);
-        bodyRect.anchoredPosition = new Vector2(0f, 34f);
+        bodyRect.anchoredPosition = new Vector2(0f, 170f);
         bodyRect.sizeDelta = new Vector2(-40f, 44f);
         body.fontStyle = FontStyles.Bold;
         body.characterSpacing = 6f;
@@ -666,6 +648,9 @@ public static class HudArtBuilder
         var serialized = new SerializedObject(banner);
         serialized.FindProperty("canvasGroup").objectReferenceValue = group;
         serialized.FindProperty("card").objectReferenceValue = card;
+        serialized.FindProperty("revealDuration").floatValue = 0.3f;
+        serialized.FindProperty("startScale").floatValue = 1.2f;
+        BuildResultButtons(serialized, canvas, card, false);
         serialized.ApplyModifiedPropertiesWithoutUndo();
 
         var manager = Object.FindFirstObjectByType<LevelResetManager>(FindObjectsInactive.Include);
@@ -677,6 +662,124 @@ public static class HudArtBuilder
         }
 
         root.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// Rebuilds only the level-complete and time's-up screens of every level, so other serialized HUD values stay
+    /// untouched.
+    /// </summary>
+    [MenuItem("Temporal Echo/Art/Build Result Screens (All Levels)")]
+    public static void BuildResultScreensAll()
+    {
+        Sprite frame = AssetDatabase.LoadAssetAtPath<Sprite>(FramePath);
+        Sprite fill = AssetDatabase.LoadAssetAtPath<Sprite>(FillPath);
+        var paths = new System.Collections.Generic.List<string>(BackdropBuilder.LevelScenePaths());
+        paths.Add("Assets/Scenes/_LevelTemplate.unity");
+        foreach (string path in paths)
+        {
+            var scene = EditorSceneManager.OpenScene(path);
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name == "GameCanvas")
+                {
+                    BuildCompleteBanner(root.transform, frame, fill);
+                    BuildTimeUpBanner(root.transform, frame, fill);
+                    root.transform.Find("PauseMenuPanel").SetAsLastSibling();
+                }
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+    }
+
+    /// <summary>Dims the board and keeps taps away from the board and the HUD.</summary>
+    private static void StyleResultBackdrop(RectTransform root, float alpha)
+    {
+        var backdrop = root.GetComponent<Image>();
+        if (backdrop == null)
+        {
+            backdrop = root.gameObject.AddComponent<Image>();
+        }
+
+        backdrop.sprite = null;
+        backdrop.color = new Color(0.01f, 0.01f, 0.04f, alpha);
+        backdrop.raycastTarget = true;
+    }
+
+    private static CanvasGroup EnsureResultGroup(RectTransform root)
+    {
+        var group = root.GetComponent<CanvasGroup>();
+        if (group == null)
+        {
+            group = root.gameObject.AddComponent<CanvasGroup>();
+        }
+
+        group.alpha = 0f;
+        group.interactable = true;
+        group.blocksRaycasts = true;
+        return group;
+    }
+
+    /// <summary>One centred row of copies of the pause menu's buttons; the leading button is the first one.</summary>
+    private static void BuildResultButtons(SerializedObject screen, Transform canvas, RectTransform card, bool won)
+    {
+        const float Height = 92f;
+        Transform existing = card.Find("Buttons");
+        if (existing != null)
+        {
+            Object.DestroyImmediate(existing.gameObject);
+        }
+
+        var row = new GameObject("Buttons", typeof(RectTransform), typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
+        row.SetParent(card, false);
+        row.anchorMin = new Vector2(0f, 0f);
+        row.anchorMax = new Vector2(1f, 0f);
+        row.pivot = new Vector2(0.5f, 0f);
+        row.anchoredPosition = new Vector2(0f, 46f);
+        row.sizeDelta = new Vector2(0f, Height);
+        var layout = row.GetComponent<HorizontalLayoutGroup>();
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.spacing = 22f;
+        layout.childControlWidth = layout.childControlHeight = false;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+
+        Transform pauseCard = canvas.Find("PauseMenuPanel/PauseMenuCard");
+        var size = new Vector2(320f, Height);
+        if (won)
+        {
+            screen.FindProperty("nextButton").objectReferenceValue =
+                CopyButton(pauseCard.Find("ResumeButton"), row, "NextLevelButton", "NEXT LEVEL", size);
+        }
+
+        screen.FindProperty("replayButton").objectReferenceValue = CopyButton(
+            pauseCard.Find(won ? "AudioButton" : "ResumeButton"), row, "ReplayButton", won ? "PLAY AGAIN" : "RESTART", size);
+        screen.FindProperty("menuButton").objectReferenceValue =
+            CopyButton(pauseCard.Find("QuitToMainMenuButton"), row, "ResultMenuButton", "MAIN MENU", size);
+    }
+
+    /// <summary>Copies a button's look without what it does.</summary>
+    private static Button CopyButton(Transform source, Transform parent, string name, string text, Vector2 size)
+    {
+        var button = Object.Instantiate(source.gameObject, parent, false).GetComponent<Button>();
+        button.name = name;
+        ((RectTransform)button.transform).sizeDelta = size;
+        var volume = button.GetComponent<TimeClone.UI.MusicVolumeControl>();
+        if (volume != null)
+        {
+            Object.DestroyImmediate(volume);
+        }
+
+        for (int i = button.onClick.GetPersistentEventCount() - 1; i >= 0; i--)
+        {
+            UnityEditor.Events.UnityEventTools.RemovePersistentListener(button.onClick, i);
+        }
+
+        var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+        label.name = name + "_Label";
+        label.text = text;
+        label.fontSize = 32f;
+        return button;
     }
 
     /// <summary>

@@ -11,7 +11,7 @@ namespace TemporalEcho.Tests
 {
     /// <summary>
     /// The level opens in a planning phase (timer frozen until the first move) and tells the player so;
-    /// running out of time shows a failure card before the level restarts.
+    /// running out of time shows a failure card that waits for the player.
     /// </summary>
     public class PlanningAndTimeUpTests
     {
@@ -66,7 +66,7 @@ namespace TemporalEcho.Tests
         }
 
         [UnityTest]
-        public IEnumerator RunningOutOfTimeShowsTheFailureCardThenRestarts()
+        public IEnumerator RunningOutOfTimeShowsTheFailureCardUntilRestartIsPressed()
         {
             yield return LoadLevel(1);
             yield return Press(Key.W);
@@ -86,6 +86,10 @@ namespace TemporalEcho.Tests
             Vector3 before = player.transform.position;
             yield return Press(Key.W);
             Assert.That(Vector3.Distance(player.transform.position, before), Is.LessThan(0.01f));
+
+            yield return new WaitForSeconds(2f);
+            Assert.That(Find("TimeUpBanner"), Is.SameAs(banner), "The card must wait for the player.");
+            GameObject.Find("ReplayButton").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
 
             float deadline = Time.time + 4f;
             while (Time.time < deadline && Find("TimeUpBanner").gameObject.activeInHierarchy)

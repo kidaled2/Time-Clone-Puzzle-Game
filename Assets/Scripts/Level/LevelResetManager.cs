@@ -4,7 +4,6 @@ using TimeClone.Player;
 using TimeClone.Recording;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class LevelResetManager : MonoBehaviour
@@ -46,9 +45,8 @@ public class LevelResetManager : MonoBehaviour
     [Header("Timer")]
     [SerializeField] private TurnTimer turnTimer;
     [SerializeField] private TurnTimerUI turnTimerUI;
-    [Tooltip("Failure card shown when the timer runs out, before the level restarts.")]
+    [Tooltip("Failure card shown when the timer runs out: restart or main menu.")]
     [SerializeField] private TimeUpBanner timeUpBanner;
-    [SerializeField, Min(0f)] private float timeUpRestartDelay = 1.8f;
 
     /// <summary>
     /// True from level start until the player's first move: the timer is frozen so the player can plan.
@@ -294,7 +292,7 @@ public class LevelResetManager : MonoBehaviour
         }
 
         isResetting = true;
-        Debug.Log("[LevelResetManager] Turn timer expired - reloading level.");
+        Debug.Log("[LevelResetManager] Turn timer expired.");
 
         if (turnTimer != null)
         {
@@ -321,34 +319,8 @@ public class LevelResetManager : MonoBehaviour
             timeUpBanner = FindFirstObjectByType<TimeUpBanner>(FindObjectsInactive.Include);
         }
 
-        if (timeUpBanner != null)
-        {
-            timeUpBanner.Show();
-            StartCoroutine(RestartAfterTimeUp());
-            return;
-        }
-
-        RestartLevel();
-    }
-
-    private IEnumerator RestartAfterTimeUp()
-    {
-        // Scaled time, so pausing on the failure card holds the restart.
-        yield return new WaitForSeconds(timeUpRestartDelay);
-        RestartLevel();
-    }
-
-    private static void RestartLevel()
-    {
-        Scene activeScene = SceneManager.GetActiveScene();
-        if (activeScene.buildIndex >= 0)
-        {
-            SceneManager.LoadScene(activeScene.buildIndex);
-        }
-        else
-        {
-            SceneManager.LoadScene(activeScene.path);
-        }
+        timeUpBanner.Show();
+        StartCoroutine(timeUpBanner.WaitForChoiceAndLeave());
     }
 
     private void StartTurn()

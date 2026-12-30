@@ -14,8 +14,6 @@ namespace TimeClone.UI
 
         public const string TutorialSceneName = "Level_Tutorial";
 
-        public static bool enteredViaLevelSelect = false;
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void TrackLastPlayedLevel()
         {
@@ -70,7 +68,6 @@ namespace TimeClone.UI
         /// <summary>First-time players start with the tutorial; afterwards Start continues where they left off.</summary>
         public void OnStartPressed()
         {
-            enteredViaLevelSelect = false;
             if (!TutorialGuide.IsCompleted && Application.CanStreamedLevelBeLoaded(TutorialSceneName))
             {
                 SceneManager.LoadScene(TutorialSceneName);
@@ -108,7 +105,6 @@ namespace TimeClone.UI
         /// <summary>Replays the tutorial; finishing it continues to Level 1.</summary>
         public void OnHowToPlayPressed()
         {
-            enteredViaLevelSelect = false;
             SceneManager.LoadScene(TutorialSceneName);
         }
 
@@ -130,7 +126,6 @@ namespace TimeClone.UI
 
         public void OnLevelButtonPressed(int levelIndex)
         {
-            enteredViaLevelSelect = true;
             SceneManager.LoadScene(levelIndex);
         }
 

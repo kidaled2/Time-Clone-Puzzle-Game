@@ -7,6 +7,8 @@ namespace TimeClone.UI
 {
     public class LevelSelectButton : MonoBehaviour
     {
+        private const float LockedAlpha = 0.45f;
+
         [SerializeField] private int levelSceneIndex;
         [SerializeField] private MainMenuManager menuManager;
         [SerializeField] private TextMeshProUGUI bestTimeLabel;
@@ -19,19 +21,19 @@ namespace TimeClone.UI
         public void Configure(int sceneIndex)
         {
             levelSceneIndex = sceneIndex;
-            RefreshBestTimeLabel();
+            Refresh();
         }
 
-        /// <summary>The level name sits in the middle of the frame and moves up only to make room for a best time.</summary>
-        private void PlaceLabels(bool hasBestTime)
+        /// <summary>The level name sits in the middle of the frame and moves up only to make room for a second line.</summary>
+        private void PlaceLabels(bool hasSecondLine)
         {
             foreach (TextMeshProUGUI label in GetComponentsInChildren<TextMeshProUGUI>(true))
             {
                 float y = -26f;
                 if (label != bestTimeLabel)
                 {
-                    y = hasBestTime ? 15f : 0f;
-                    label.fontSize = hasBestTime ? 34f : 38f;
+                    y = hasSecondLine ? 15f : 0f;
+                    label.fontSize = hasSecondLine ? 34f : 38f;
                 }
 
                 RectTransform rect = label.rectTransform;
@@ -55,7 +57,7 @@ namespace TimeClone.UI
                 button.onClick.AddListener(() => menuManager.OnLevelButtonPressed(levelSceneIndex));
             }
 
-            RefreshBestTimeLabel();
+            Refresh();
             if (nextLevelFrame != null && name == LevelSelectPager.ButtonPrefix + MainMenuManager.GetContinueLevel())
             {
                 GetComponent<Image>().sprite = nextLevelFrame;
@@ -64,17 +66,34 @@ namespace TimeClone.UI
 
         private void OnEnable()
         {
-            RefreshBestTimeLabel();
+            Refresh();
         }
 
-        public void RefreshBestTimeLabel()
+        private void Refresh()
         {
+            int level;
+            bool open = !LevelSelectPager.TryParseLevel(name, LevelSelectPager.ButtonPrefix, out level) || LevelLock.IsOpen(level);
+            GetComponent<Button>().interactable = open;
+            CanvasGroup group = GetComponent<CanvasGroup>();
+            if (group == null)
+            {
+                group = gameObject.AddComponent<CanvasGroup>();
+            }
+
+            group.alpha = open ? 1f : LockedAlpha;
             if (bestTimeLabel == null)
             {
                 return;
             }
 
-            if (GameProgress.TryGetBestTime(levelSceneIndex, out float bestSeconds))
+            if (!open)
+            {
+                bestTimeLabel.gameObject.SetActive(true);
+                bestTimeLabel.text = "LOCKED";
+                bestTimeLabel.color = Color.white;
+                PlaceLabels(true);
+            }
+            else if (GameProgress.TryGetBestTime(levelSceneIndex, out float bestSeconds))
             {
                 bestTimeLabel.gameObject.SetActive(true);
                 bestTimeLabel.text = $"BEST {FormatSeconds(bestSeconds)}s";

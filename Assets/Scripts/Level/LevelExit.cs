@@ -9,11 +9,7 @@ using UnityEngine.SceneManagement;
 public class LevelExit : MonoBehaviour
 {
     [Header("Settings")]
-    [SerializeField] private string nextSceneName = string.Empty;
     [SerializeField] private int nextSceneIndex = -1;
-    [SerializeField] private float completionDelay = 1.2f;
-    [Tooltip("The last part of the completion delay fades the screen out before the next level loads.")]
-    [SerializeField] private float fadeOutDuration = 0.35f;
 
     [Header("References")]
     [SerializeField] private Light exitLight;
@@ -86,11 +82,9 @@ public class LevelExit : MonoBehaviour
         LevelCompleted?.Invoke();
 
         bool isNewBest = RecordBestTime(out float elapsedSeconds);
+        TimeClone.Ads.InterstitialAds.CountCompletedLevel(SceneManager.GetActiveScene().name);
         LevelCompleteBanner banner = FindFirstObjectByType<LevelCompleteBanner>(FindObjectsInactive.Include);
-        if (banner != null)
-        {
-            banner.Show(elapsedSeconds, isNewBest, transform.position);
-        }
+        banner.Show(elapsedSeconds, isNewBest, transform.position, HasNextLevel ? LoadNextLevel : (System.Action)null);
 
         LevelResetManager resetManager = FindFirstObjectByType<LevelResetManager>();
         if (resetManager != null)
@@ -139,37 +133,15 @@ public class LevelExit : MonoBehaviour
             playerEyes.PlayHappy();
         }
 
-        // Same total delay as before; the fade only uses its tail end.
-        float fade = Mathf.Clamp(fadeOutDuration, 0f, completionDelay);
-        yield return new WaitForSeconds(completionDelay - fade);
-        ScreenFader.FadeOut(fade);
-        yield return new WaitForSeconds(fade);
-        yield return TimeClone.Ads.InterstitialAds.ShowAfterLevel(SceneManager.GetActiveScene().name);
-        LoadNextLevel();
+        yield return banner.WaitForChoiceAndLeave();
     }
+
+    /// <summary>The last level leads back to the main menu, which has index 0.</summary>
+    private bool HasNextLevel => nextSceneIndex > 0 && nextSceneIndex < SceneManager.sceneCountInBuildSettings;
 
     private void LoadNextLevel()
     {
-        if (TimeClone.Level.LevelExitToMenu.TryHandleLevelSelectReturn())
-        {
-            return;
-        }
-
-        if (nextSceneIndex >= 0 && nextSceneIndex < SceneManager.sceneCountInBuildSettings)
-        {
-            SceneManager.LoadScene(nextSceneIndex);
-            return;
-        }
-
-        if (!string.IsNullOrEmpty(nextSceneName))
-        {
-            SceneManager.LoadScene(nextSceneName);
-            return;
-        }
-
-        Debug.LogWarning("[LevelExit] No next scene assigned. Reloading current scene.");
-        Scene activeScene = SceneManager.GetActiveScene();
-        SceneManager.LoadScene(activeScene.buildIndex);
+        SceneManager.LoadScene(nextSceneIndex);
     }
 
     private void PlayAchievementSound()

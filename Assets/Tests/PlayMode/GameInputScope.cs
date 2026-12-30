@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace TemporalEcho.Tests
 {
@@ -10,8 +11,19 @@ namespace TemporalEcho.Tests
         private readonly InputSettings.BackgroundBehavior originalBackgroundBehavior;
         private readonly InputSettings.EditorInputBehaviorInPlayMode originalEditorBehavior;
 
-        public GameInputScope()
+        private readonly GameObject resultPresser;
+
+        /// <param name="continueAfterCompletion">
+        /// Presses NEXT LEVEL (or MAIN MENU after the last level) on the completion card, as a player going on would.
+        /// </param>
+        public GameInputScope(bool continueAfterCompletion = true)
         {
+            if (continueAfterCompletion)
+            {
+                resultPresser = new GameObject("ResultPresser", typeof(ResultPresser));
+                UnityEngine.Object.DontDestroyOnLoad(resultPresser);
+            }
+
             original = InputSystem.settings;
             originalBackgroundBehavior = original.backgroundBehavior;
             originalEditorBehavior = original.editorInputBehaviorInPlayMode;
@@ -24,9 +36,33 @@ namespace TemporalEcho.Tests
 
         public void Dispose()
         {
+            if (resultPresser != null)
+            {
+                UnityEngine.Object.Destroy(resultPresser);
+            }
+
             original.backgroundBehavior = originalBackgroundBehavior;
             original.editorInputBehaviorInPlayMode = originalEditorBehavior;
             InputSystem.settings = original;
+        }
+    }
+
+    internal sealed class ResultPresser : MonoBehaviour
+    {
+        private void Update()
+        {
+            if (GameObject.Find("LevelCompletePanel") == null)
+            {
+                return;
+            }
+
+            GameObject button = GameObject.Find("NextLevelButton");
+            if (button == null)
+            {
+                button = GameObject.Find("ResultMenuButton");
+            }
+
+            button.GetComponent<Button>().onClick.Invoke();
         }
     }
 }
