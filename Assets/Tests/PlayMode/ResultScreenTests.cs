@@ -87,8 +87,8 @@ namespace TemporalEcho.Tests
         [UnityTest]
         public IEnumerator TheLastLevelOffersNoNextLevel()
         {
-            yield return Win(31);
-            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Level_30"));
+            yield return Win(41);
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Level_40"));
             Assert.That(GameObject.Find("NextLevelButton"), Is.Null);
             Assert.That(GameObject.Find("ResultMenuButton"), Is.Not.Null);
         }

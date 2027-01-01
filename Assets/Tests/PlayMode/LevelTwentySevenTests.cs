@@ -4,14 +4,15 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace TemporalEcho.Tests
 {
     /// <summary>
     /// Level 27 "Zaman Kapisi": the mainland row z = -3 ends at pad A (0,-3); pad B (0,-1) is an island hub with the
     /// cyan timed switch T (-1,-1, N = 1.0 s) and the magenta plate (1,-1) as dead-end pockets. The magenta door (0,0)
-    /// opens a ring path to the cyan door (3,0) and the exit (3,-1), 12 steps from B. A pad holds one actor, so the
-    /// player must cross before the presser: whoever crosses after it is too late for the window.
+    /// opens a ring path to the cyan door (3,0) and the exit (3,-1), 12 steps from B. There is one clone, so one
+    /// recording does both jobs: hold the plate while the player passes, then go back through the pads and press.
     /// </summary>
     public class LevelTwentySevenTests : CampaignInputTestFixture
     {
@@ -42,60 +43,33 @@ namespace TemporalEcho.Tests
         }
 
         [UnityTest]
-        public IEnumerator FollowingThePresserIsTooLate()
+        public IEnumerator HoldingOnlyThePlateLeavesTheLastDoorClosed()
         {
             yield return Load(false);
             yield return RecordPlate();
-            yield return RecordLatePress();
-
-            // Turn 3: wait on the mainland until clone 2 has pressed, then cross behind it.
-            yield return Move(Key.D, 2);
-            AssertCell(player, -1, -3);
-            float deadline = Time.time + 6f;
-            while (TimedSwitchTestUtil.PressTime(cyanSwitch) < 0f && Time.time < deadline) yield return null;
-            Assert.That(TimedSwitchTestUtil.PressTime(cyanSwitch), Is.GreaterThanOrEqualTo(0f), "Clone 2 pressed the switch.");
-            float closeTime = TimedSwitchTestUtil.PressTime(cyanSwitch) + TimedSwitchTestUtil.OpenDuration(cyanSwitch);
-            yield return Move(Key.D);
-            AssertCell(player, 0, -1);
+            yield return CrossAfterTheClone();
             yield return WalkTheRing();
-            float margin = Time.time - closeTime;
-            Debug.Log("[LevelTwentySevenTests] Following the presser reaches (3,1) " + margin.ToString("F2")
-                + " s after the window closed.");
-            Assert.That(margin, Is.GreaterThanOrEqualTo(MinimumMargin));
             yield return Move(Key.S);
             AssertCell(player, 3, 1);
             Assert.That(cyanDoor.enabled, Is.True);
         }
 
         [UnityTest]
-        public IEnumerator PresserWaitingOnThePadBlocksYou()
+        public IEnumerator FollowingTheCloneFindsTheFirstDoorClosed()
         {
             yield return Load(false);
-            yield return RecordPlate();
+            yield return RecordPlateThenSwitch();
 
-            // Turn 2: cross early, then wait on pad B before pressing.
+            // Turn 2: wait on the mainland until the clone has done both jobs, then cross behind it.
             yield return Move(Key.D, 2);
-            yield return new WaitForSeconds(0.65f);
+            float deadline = Time.time + 8f;
+            while (TimedSwitchTestUtil.PressTime(cyanSwitch) < 0f && Time.time < deadline) yield return null;
+            Assert.That(TimedSwitchTestUtil.PressTime(cyanSwitch), Is.GreaterThanOrEqualTo(0f), "The clone pressed the switch.");
             yield return Move(Key.D);
             AssertCell(player, 0, -1);
-            yield return new WaitForSeconds(3.1f);
-            yield return Move(Key.A);
-            AssertCell(player, -1, -1);
-            yield return StartCloneTurn();
-
-            // Turn 3: clone 2 stands on B, so the step onto A is refused and not recorded.
-            GameObject clone2 = GameObject.Find("Clone_2");
-            yield return Move(Key.D, 2);
-            yield return new WaitForSeconds(1.2f);
-            AssertCell(clone2, 0, -1);
-            Assert.That(TeleporterTestUtil.State(TeleporterTestUtil.Pad("PadCircle_A")), Is.EqualTo("Closed"));
-            yield return Move(Key.D);
-            AssertCell(player, -1, -3);
-            var recorded = TeleporterTestUtil.CurrentRecording(player);
-            Vector3 last = recorded[recorded.Count - 1];
-            Assert.That(Mathf.RoundToInt(last.x) == -1 && Mathf.RoundToInt(last.z) == -3, Is.True,
-                "The refused step onto pad A is not recorded (last frame " + last + ").");
-            Assert.That(cyanDoor.enabled, Is.True);
+            yield return Move(Key.W);
+            AssertCell(player, 0, -1);
+            Assert.That(magentaDoor.enabled, Is.True);
         }
 
         [UnityTest]
@@ -159,17 +133,40 @@ namespace TemporalEcho.Tests
             yield return StartCloneTurn();
         }
 
-        /// <summary>Turn 2: wait on the mainland, cross, press the switch at once (p ~ 4.6 s). Ends with CLONE.</summary>
-        private IEnumerator RecordLatePress()
+        /// <summary>Turn 1: hold the plate, then return through the pads and press the switch. Ends with CLONE.</summary>
+        private IEnumerator RecordPlateThenSwitch()
         {
-            yield return Move(Key.D, 2);
-            yield return new WaitForSeconds(3.76f);
+            yield return Move(Key.D, 4);
+            AssertCell(player, 1, -1);
+            Assert.That(magentaDoor.enabled, Is.False);
+            yield return new WaitForSeconds(3.1f);
+            yield return Move(Key.A);
+            AssertCell(player, 0, -3);
+            yield return Move(Key.A);
             yield return Move(Key.D);
             AssertCell(player, 0, -1);
             yield return Move(Key.A);
             AssertCell(player, -1, -1);
             Assert.That(cyanDoor.enabled, Is.False);
             yield return StartCloneTurn();
+            Assert.That(GameObject.Find("CloneButton").GetComponent<Button>().interactable, Is.False, "One clone is the limit.");
+        }
+
+        /// <summary>Turn 2: waits in front of pad A until the clone has left pad B, then crosses.</summary>
+        private IEnumerator CrossAfterTheClone()
+        {
+            GameObject clone = GameObject.Find("Clone_1");
+            var cloneOffPad = ConditionWatch.Start(() => At(clone, 1, -1));
+            yield return Move(Key.D, 2);
+            AssertCell(player, -1, -3);
+            yield return new WaitForSeconds(0.8f);
+            Assert.That(cloneOffPad.Fired, Is.True, "The clone has left pad B.");
+            float padMargin = Time.time - cloneOffPad.Time;
+            Debug.Log("[LevelTwentySevenTests] The player steps onto pad A " + padMargin.ToString("F2")
+                + " s after the clone left pad B.");
+            Assert.That(padMargin, Is.GreaterThanOrEqualTo(MinimumMargin));
+            yield return Move(Key.D);
+            AssertCell(player, 0, -1);
         }
 
         /// <summary>From pad B through the magenta door and the ring to (3,1), in front of the cyan door.</summary>
@@ -187,31 +184,10 @@ namespace TemporalEcho.Tests
         private IEnumerator Solve(bool useTouch)
         {
             yield return Load(useTouch);
-            yield return RecordPlate();
-            yield return RecordLatePress();
-
-            // Turn 3: cross between clone 1 and clone 2, then meet the late window at the cyan door.
-            GameObject clone1 = GameObject.Find("Clone_1");
-            GameObject clone2 = GameObject.Find("Clone_2");
-            var clone1OffPad = ConditionWatch.Start(() => At(clone1, 1, -1));
-            var playerOffPad = ConditionWatch.Start(() => At(player, 0, 0));
-            var clone2OnPad = ConditionWatch.Start(() => At(clone2, 0, -1));
-            yield return Move(Key.D, 2);
-            AssertCell(player, -1, -3);
-            yield return new WaitForSeconds(0.8f);
-            Assert.That(clone1OffPad.Fired, Is.True, "Clone 1 has left pad B.");
-            float padMargin = Time.time - clone1OffPad.Time;
-            Debug.Log("[LevelTwentySevenTests] The player steps onto pad A " + padMargin.ToString("F2")
-                + " s after clone 1 left pad B.");
-            Assert.That(padMargin, Is.GreaterThanOrEqualTo(MinimumMargin));
-            yield return Move(Key.D);
-            AssertCell(player, 0, -1);
+            yield return RecordPlateThenSwitch();
+            yield return CrossAfterTheClone();
             yield return WalkTheRing();
             yield return TimedSwitchTestUtil.WaitUntilOpen(cyanDoor, 3f);
-            Assert.That(playerOffPad.Fired && clone2OnPad.Fired, Is.True);
-            Debug.Log("[LevelTwentySevenTests] Clone 2 reaches pad B " + (clone2OnPad.Time - playerOffPad.Time).ToString("F2")
-                + " s after the player left it.");
-            Assert.That(clone2OnPad.Time - playerOffPad.Time, Is.GreaterThanOrEqualTo(MinimumMargin));
             float remaining = TimedSwitchTestUtil.Remaining(cyanSwitch);
             Debug.Log("[LevelTwentySevenTests] Window left when the player steps into the door: "
                 + remaining.ToString("F2") + " s.");

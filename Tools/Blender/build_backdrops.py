@@ -1,6 +1,6 @@
-"""Builds the level environments (Lab, City, Rainforest) as baked vertex-colour meshes.
+"""Builds the level environments (Lab, City, Rainforest, Volcano) as baked vertex-colour meshes.
 
-Run:  blender --background --factory-startup --python Tools/Blender/build_backdrops.py -- Lab City Rainforest all
+Run:  blender --background --factory-startup --python Tools/Blender/build_backdrops.py -- Lab City Rainforest Volcano all
       (theme names build the shared props, level names or "all" build the per-level ground; "all:1/8" builds a share)
 Then in Unity: Temporal Echo/Art/Build Backdrop Assets, then Place Backdrops (All Levels).
 level_layouts.json comes from Temporal Echo/Art/Export Level Layouts; export again after moving tiles or walls.
@@ -1285,10 +1285,257 @@ def city_level(b, level):
                   r.choice((rgb("7cc4a4"), rgb("6fb898"), rgb("a595e0"), rgb("62a89c"))), 6)
 
 
+# ------------------------------------------------------------------ Volcano
+
+VOLCANO_LOOK = dict(sky=rgb("b8a6b4") * 0.46, bounce=rgb("a2563c") * 0.50, sun=rgb("ffdcc0") * 0.72,
+                    fog=(rgb("3a1a1e"), 0.62, 1.55, 0.42))
+# Deep red-orange, so lava never reads as the amber of plates and doors.
+LAVA, LAVA_HOT, LAVA_DARK = rgb("dd3014"), rgb("ff6a2c"), rgb("861a12")
+BASALT = [rgb(q) for q in ("5d5560", "6a5f66", "514a57", "746468")]
+MOAT = 9.0
+
+
+def moat(x, z):
+    """Distance to the middle of the lava river that circles the board's island."""
+    u, d = (x + z) * S, (z - x) * S
+    a = math.atan2(d, u)
+    r = MOAT * (1 + 0.035 * math.sin(3 * a + 0.6) + 0.03 * math.sin(7 * a))
+    return abs(math.hypot(u, d * 0.97) - r)
+
+
+def volcano_height(x, z):
+    u, d = (x + z) * S, (z - x) * S
+    out = max(0.0, max(abs(u) - 6.4, abs(d) - 6.8))
+    k = min(1.0, out / 2.0)
+    h = (0.20 * math.sin(x * 0.9 + 1) * math.cos(z * 0.8) + 0.10 * math.sin(x * 2.3 + z * 1.7) + 0.05 * out) * k
+    return GROUND_Y + h - 0.85 * math.exp(-(moat(x, z) / 1.05) ** 4)
+
+
+def volcano_colour(x, z):
+    ash, rock, ember = rgb("6b5f66"), rgb("4c444e"), rgb("e0552a")
+    k = noise(x * 1.5 + 3, z * 1.3)
+    c = ash * k + rock * (1 - k)
+    w = math.exp(-(max(0.0, moat(x, z) - 0.75) / 0.55) ** 2)
+    return (c * (1 - 0.75 * w) + ember * 0.75 * w) * (0.86 + 0.28 * noise(x * 3.3, z * 2.9 + 4))
+
+
+def crack(b, pts, w, y=0.006):
+    """Thin glowing fissure that narrows toward both ends."""
+    n = len(pts)
+    wd = [w * math.sin(math.pi * (i + 0.35) / (n - 0.3)) for i in range(n)]
+    for i in range(n - 1):
+        p, q = np.array(pts[i], float), np.array(pts[i + 1], float)
+        t = (q - p) / max(1e-6, np.linalg.norm(q - p))
+        o = np.array([-t[1], t[0]])
+        for k, c, yy in ((1.9, LAVA_DARK, y), (0.8, LAVA_HOT, y + 0.004)):
+            a0, a1, c0, c1 = p - o * wd[i] * k, p + o * wd[i] * k, q + o * wd[i + 1] * k, q - o * wd[i + 1] * k
+            b.quad(*[(v[0], GROUND_Y + yy, v[1]) for v in (a0, a1, c0, c1)], c, (0, 1, 0), 9, e=1.0)
+
+
+def columns(b, x, y, z, n, spread, h, col):
+    """Cluster of six-sided basalt columns."""
+    r = b.r
+    for i in range(n):
+        a, q = i * 2.4, spread * math.sqrt(i / max(1, n))
+        hh = h * (1.05 - 0.6 * q / max(spread, 1e-6)) * r.uniform(0.75, 1.15)
+        c = col * r.uniform(0.85, 1.15)
+        b.cyl(x + math.cos(a) * q, y - 0.3, z + math.sin(a) * q, 0.27, 0.25, hh + 0.3, c, 6, topcol=c * 1.35)
+
+
+def volcano_props(b):
+    R = b.r
+    H = volcano_height
+
+    # Lava river around the island.
+    n = 120
+    prev = None
+    for i in range(n + 1):
+        a = 2 * math.pi * i / n
+        r = MOAT * (1 + 0.035 * math.sin(3 * a + 0.6) + 0.03 * math.sin(7 * a))
+        cur = []
+        for o in (-1.3, -0.45, 0.45, 1.3):
+            x, z = W((r + o) * math.cos(a), (r + o) * math.sin(a) / 0.97)
+            cur.append(np.array([x, GROUND_Y - 0.36, z]))
+        if prev is not None:
+            for k in range(3):
+                b.quad(prev[k], prev[k + 1], cur[k + 1], cur[k], LAVA if k != 1 else LAVA * 0.55 + LAVA_HOT * 0.45, (0, 1, 0), 9,
+                       e=0.9 if k != 1 else 1.0, anim=(WATER, 0, 0, 0, 0))
+        prev = cur
+    # Cooled crust drifting in the river.
+    for _ in range(70):
+        a = R.uniform(0, 6.28)
+        r = MOAT * (1 + 0.035 * math.sin(3 * a + 0.6) + 0.03 * math.sin(7 * a)) + R.uniform(-0.85, 0.85)
+        x, z = W(r * math.cos(a), r * math.sin(a) / 0.97)
+        b.cyl(x, GROUND_Y - 0.40, z, R.uniform(0.14, 0.34), R.uniform(0.12, 0.26), 0.08, BASALT[2] * 0.7, R.choice((5, 6, 7)))
+    for i in range(18):
+        a = 2 * math.pi * i / 18
+        x, z = W(MOAT * math.cos(a), MOAT * math.sin(a))
+        b.light(x, 0.35, z, LAVA_HOT, 1.5, 3.4)
+
+    def cone(u, d, rad, h, seed, flows):
+        """Volcano with a glowing crater and lava running down the side the camera sees."""
+        cx, cz = W(u, d)
+        m, rings = 26, 7
+        rr = random.Random(seed)
+        rough = [[rr.uniform(-1, 1) for _ in range(m)] for _ in range(rings + 1)]
+
+        def at(a, t):
+            i = (a / (2 * math.pi) * m) % m
+            j = min(rings - 1e-6, t * rings)
+            i0, j0 = int(i), int(j)
+            f, g = i - i0, j - j0
+            q = lambda I, J: rough[J][I % m]
+            e = (q(i0, j0) * (1 - f) + q(i0 + 1, j0) * f) * (1 - g) + (q(i0, j0 + 1) * (1 - f) + q(i0 + 1, j0 + 1) * f) * g
+            rr2 = rad * (1 - t) ** 1.35 + rad * 0.25 * t + e * 0.10 * rad * (1 - t * 0.6)
+            return np.array([cx + math.cos(a) * rr2, GROUND_Y - 0.2 + (h + 0.2) * t, cz + math.sin(a) * rr2])
+
+        for j in range(rings):
+            for i in range(m):
+                a, a2 = 2 * math.pi * i / m, 2 * math.pi * (i + 1) / m
+                t, t2 = j / rings, (j + 1) / rings
+                q = [at(a, t), at(a2, t), at(a2, t2), at(a, t2)]
+                g = norm(np.cross(q[1] - q[0], q[3] - q[0]))
+                out = q[0] + q[2] - 2 * np.array([cx, q[0][1], cz])
+                g = g if np.dot(g, out) > 0 else -g
+                c = BASALT[(i * 7 + j * 3) % 4] * R.uniform(0.85, 1.1)
+                hot = max(0.0, t2 - 0.72) * 1.5
+                b.quad(*q, c * (1 - hot) + LAVA_DARK * hot, g, 0.9)
+        top = GROUND_Y + h
+        b.ring(cx, top - 0.10, cz, 0.0, rad * 0.25, LAVA_HOT, 20, e=1.0, anim=(PULSE, 1.4, seed, 0, 0))
+        for a0, w in flows:
+            steps = 16
+            last = None
+            for i in range(steps + 1):
+                t = 1 - i / steps
+                a = a0 + 0.22 * math.sin(i * 0.8 + seed)
+                wd = w * (0.55 + 0.75 * i / steps)
+                p = at(a, t)
+                o = np.array([-math.sin(a), 0, math.cos(a)]) * wd
+                lift = norm(np.array([math.cos(a), 0.8, math.sin(a)])) * 0.10
+                cur = (p - o + lift, p + lift * 1.5, p + o + lift)
+                if last is not None:
+                    for k in (0, 1):
+                        nn = norm(np.array([math.cos(a), 0.7, math.sin(a)]))
+                        b.quad(last[k], last[k + 1], cur[k + 1], cur[k], LAVA * 0.75 + LAVA_HOT * 0.25, nn, 9, e=1.15, anim=(FALL, 0, 0, 0, 0))
+                last = cur
+        b.light(cx + 0.6, top + 1.0, cz - 0.6, LAVA_HOT, 3.0, 5.0)
+        # Slow smoke and sparks over the crater.
+        for i in range(22):
+            p = np.array([cx, top + 1.2, cz]) + RIGHT * R.uniform(-0.5, 0.5) * rad * 0.35
+            s = R.uniform(0.05, 0.10)
+            c = LAVA_HOT * R.uniform(0.5, 0.9)
+            b.quad(p - RIGHT * s * .5 - UP * s * .5, p + RIGHT * s * .5 - UP * s * .5, p + RIGHT * s * .5 + UP * s * .5,
+                   p - RIGHT * s * .5 + UP * s * .5, c, TO_CAMERA, 9, fx=True, anim=(RAIN, R.uniform(0, 3), -R.uniform(0.7, 1.5), 3.0, 0))
+
+    south = -math.pi / 4  # world angle that faces the camera
+    cone(-11.6, 2.6, 3.5, 3.5, 1, ((south - 0.1, 0.30), (south + 0.85, 0.20)))
+    cone(12.0, 2.8, 3.1, 3.0, 2, ((south + 0.25, 0.26),))
+    cone(-3.2, 14.6, 4.6, 5.0, 3, ((south, 0.40), (south - 0.8, 0.24), (south + 0.8, 0.24)))
+    cone(5.2, 15.4, 4.0, 3.9, 4, ((south + 0.1, 0.3),))
+
+    for u, d, k, sp, h in ((-7.0, -6.6, 9, 0.75, 1.0), (11.6, -2.2, 14, 1.0, 1.7), (12.8, -6.0, 12, 0.9, 1.3), (-12.4, -4.2, 15, 1.1, 1.8),
+                           (7.2, 9.3, 12, 1.0, 2.0), (-8.2, 9.2, 12, 1.0, 2.1), (1.8, 11.4, 12, 1.0, 2.0), (-4.6, -12.6, 10, 0.9, 0.9),
+                           (4.8, -12.8, 12, 1.0, 1.0), (-13.6, -7.6, 10, 1.0, 1.1), (0.2, -14.8, 10, 0.9, 0.8)):
+        x, z = W(u, d)
+        columns(b, x, H(x, z), z, k, sp, h, R.choice(BASALT))
+
+    placed = 0
+    while placed < 95:
+        u, d = R.uniform(-14.5, 14.5), R.uniform(-17, 12)
+        x, z = W(u, d)
+        if moat(x, z) < 1.25 or (abs(u) < 6.5 and abs(d) < 6.9) or not visible_uv(np.array([[x, 0, z]]))[0]:
+            continue
+        placed += 1
+        s = R.uniform(0.18, 0.62)
+        stone(b, x, H(x, z) + s * 0.15, z, s, R.choice(BASALT) * R.uniform(0.85, 1.15))
+
+    def shard(u, d, s):
+        """Obsidian spikes."""
+        x, z = W(u, d)
+        for _ in range(4):
+            a = R.uniform(0, 6.28)
+            hh = s * R.uniform(0.8, 1.7)
+            b.cyl(x + math.cos(a) * s * .3, H(x, z) - 0.1, z + math.sin(a) * s * .3, 0.17 * s, 0.0, hh, rgb("453c5a") * R.uniform(0.9, 1.3), 5, top=False,
+                  lean=(math.cos(a) * .35 * s, math.sin(a) * .35 * s))
+
+    def snag(u, d, s):
+        """Charred tree."""
+        x, z = W(u, d)
+        y = H(x, z)
+        bark = rgb("3d3238")
+        b.cyl(x, y - 0.1, z, 0.13 * s, 0.07 * s, 1.5 * s, bark, 7, lean=(0.12 * s, 0.05))
+        for k in range(5):
+            a = k * 1.9 + R.uniform(-.3, .3)
+            yy = y + s * (0.6 + 0.17 * k)
+            b.cyl(x + 0.06 * s, yy, z, 0.045 * s, 0.015 * s, 0.5 * s, bark * 1.2, 5, lean=(math.cos(a) * .5 * s, math.sin(a) * .5 * s))
+
+    for u, d, s in ((-6.9, 2.4, 0.9), (7.0, -3.4, 0.9), (-11.0, -1.2, 1.2), (10.9, 0.3, 1.1), (6.7, 6.2, 1.0), (-6.4, 6.4, 1.1), (-9.6, -8.6, 1.0),
+                    (9.8, -7.9, 1.1), (2.4, -11.6, 0.8), (-2.2, -11.6, 0.9)):
+        shard(u, d, s)
+    for u, d, s in ((7.0, 2.2, 1.0), (-7.1, -2.0, 1.0), (13.4, -0.4, 1.2), (-13.6, -1.4, 1.2), (-4.0, 7.0, 0.9), (3.8, 7.1, 1.0), (-11.2, -6.6, 1.1)):
+        snag(u, d, s)
+    for _ in range(26):
+        u, d = R.uniform(-14, 14), R.uniform(-14, 11)
+        x, z = W(u, d)
+        if moat(x, z) < 1.5 or (abs(u) < 6.3 and abs(d) < 6.6):
+            continue
+        a, ln = R.uniform(0, 6.28), R.uniform(0.5, 1.1)
+        pts = [(x + math.cos(a) * ln * (k / 4 - .5) + R.uniform(-.08, .08), z + math.sin(a) * ln * (k / 4 - .5) + R.uniform(-.08, .08)) for k in range(5)]
+        crack(b, pts, 0.05, H(x, z) - GROUND_Y + 0.05)
+
+    # Embers rise everywhere except over the board.
+    for _ in range(150):
+        u, v = R.uniform(-14.5, 14.5), R.uniform(-12, 12)
+        if (abs(u) > 7 and abs(v) > 7) or (abs(u) < 5.6 and abs(v) < 5.6):
+            continue
+        p = RIGHT * u + UP * v + TO_CAMERA * 4.0
+        s = R.uniform(0.03, 0.075)
+        c = (LAVA if R.random() < 0.5 else LAVA_HOT) * R.uniform(0.35, 0.85)
+        b.quad(p - RIGHT * s * .5 - UP * s * .5, p + RIGHT * s * .5 - UP * s * .5, p + RIGHT * s * .5 + UP * s * .5,
+               p - RIGHT * s * .5 + UP * s * .5, c, TO_CAMERA, 9, fx=True, anim=(RAIN, R.uniform(0, 7), -R.uniform(0.35, 1.0), 7.0, 0))
+
+
+def volcano_level(b, level):
+    r = b.r
+
+    def chips(b, x, z):
+        for _ in range(3):
+            s = r.uniform(0.07, 0.13)
+            stone(b, x + r.uniform(-.3, .3), 1.0, z + r.uniform(-.3, .3), s, r.choice(BASALT) * 1.1)
+
+    put_board(b, level, dict(half=0.46, corner=0.09, jitter=0.022, mottle=0.06, checker=0.88, tile=rgb("ddd5d3"),
+                             block=rgb("766a74"), block_corner=0.06, cap=rgb("5d535d"), wall_detail=chips))
+    pools = [c for c in level.gaps() if r.random() < 0.34 and not any((c[0] + i, c[1] + j) in level.collapse for i in (-1, 0, 1) for j in (-1, 0, 1))]
+    terrain(b, volcano_height, volcano_colour, level, pools)
+    for cx, cz in pools:
+        x, z = level.rel(cx, cz)
+        y = GROUND_Y - 0.17
+        b.quad((x - .5, y, z - .5), (x + .5, y, z - .5), (x + .5, y, z + .5), (x - .5, y, z + .5), LAVA * 0.62, (0, 1, 0), 9, e=1.0)
+        for _ in range(3):
+            X, Z = x + r.uniform(-.3, .3), z + r.uniform(-.3, .3)
+            pts = [(X + r.uniform(-.14, .14) + (k - 1.5) * .11, Z + r.uniform(-.1, .1)) for k in range(4)]
+            crack(b, pts, 0.035, -0.165)
+        for _ in range(5):
+            s = r.uniform(0.07, 0.16)
+            b.cyl(x + r.uniform(-.38, .38), y - 0.02, z + r.uniform(-.38, .38), s, s * .85, 0.05, rgb("43363e"), 6)
+    for cx, cz in level.gaps(2):
+        if (cx, cz) in pools:
+            continue
+        x, z = level.rel(cx, cz)
+        for _ in range(r.randint(2, 4)):
+            s = r.uniform(0.06, 0.24)
+            stone(b, x + r.uniform(-.34, .34), GROUND_Y + s * 0.3, z + r.uniform(-.34, .34), s, r.choice(BASALT) * r.uniform(0.85, 1.2))
+        if r.random() < 0.28:
+            a = r.uniform(0, 6.28)
+            pts = [(x + math.cos(a) * (k - 2) * .2 + r.uniform(-.06, .06), z + math.sin(a) * (k - 2) * .2 + r.uniform(-.06, .06)) for k in range(5)]
+            crack(b, pts, 0.035)
+
+
 THEMES = {
     "Lab": (lab_props, lab_level, lab_height, lab_colour, LAB_LOOK, 11),
     "City": (city_props, city_level, city_height, city_colour, CITY_LOOK, 27),
     "Rainforest": (forest_props, forest_level, forest_height, forest_colour, FOREST_LOOK, 5),
+    "Volcano": (volcano_props, volcano_level, volcano_height, volcano_colour, VOLCANO_LOOK, 19),
 }
 
 
@@ -1324,7 +1571,7 @@ if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "level_layouts.json"), encoding="utf-8") as f:
         layouts = json.load(f)
-    for arg in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["Lab", "City", "Rainforest", "all"]:
+    for arg in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["Lab", "City", "Rainforest", "Volcano", "all"]:
         if arg in THEMES:
             build_theme(arg)
         elif arg.startswith("Menu_"):

@@ -17,7 +17,7 @@ In Temporal Echo you solve each puzzle with help from yourself. Walk to a pressu
 THINK IN TURNS
 Every turn you record becomes part of the plan. Where should your first echo stand? When must the second one arrive? A step too early and the door is closed again.
 
-30 HANDMADE LEVELS
+40 LEVELS
 Start with one plate and one door. Later levels add crates to push, tiles that collapse behind you, timed switches, teleporters and laser gates, and in the end you work with three echoes at once.
 
 THREE PLACES TO EXPLORE
@@ -49,7 +49,7 @@ Temporal Echo'da her bulmacayı kendi yardımınla çözersin. Plakaya yürü, C
 TUR TUR DÜŞÜN
 Kaydettiğin her tur planın bir parçası olur. İlk yankın nerede durmalı? İkincisi ne zaman varmalı? Bir adım erken gidersen kapı yine kapalıdır.
 
-EL YAPIMI 30 BÖLÜM
+40 BÖLÜM
 Bir plaka ve bir kapıyla başlarsın. Sonra itilen kutular, arkandan çöken karolar, zamanlı anahtarlar, ışınlayıcılar ve lazer kapıları gelir. Sonunda aynı anda üç yankıyla çalışırsın.
 
 ÜÇ FARKLI MEKÂN

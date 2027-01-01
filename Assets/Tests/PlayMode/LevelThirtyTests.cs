@@ -283,7 +283,7 @@ namespace TemporalEcho.Tests
             AssertCell(player, 0, 2);
             Assert.That(gateReclosed.Fired, Is.False, "The lock never closes once open.");
             yield return Move(Key.W);
-            yield return TimedSwitchTestUtil.WaitForScene("Level_30", "MainMenu");
+            yield return TimedSwitchTestUtil.WaitForScene("Level_30", "Level_31");
         }
     }
 }

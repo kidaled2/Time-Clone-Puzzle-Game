@@ -2,6 +2,13 @@
 
 Durum: **tasarım, uygulamaya hazır** (otonom mod, T16). Mekanikler: [MECHANIC_TIMED_SWITCH](MECHANIC_TIMED_SWITCH.md) + [MECHANIC_TELEPORTER](MECHANIC_TELEPORTER.md). **[kod]** = depoda doğrulandı (11 Aralık 2026, `66453f3` + çalışma ağacı), **[niyet]** = uygulanınca doğrulanacak.
 
+> **Güncelleme (1 Ocak 2027):** Bölüm artık **tek klonla** oynanır (`maxTurns: 2`). Aşağıdaki iki klonlu tasarım geçmiş kaydıdır; geçerli çözüm şudur:
+>
+> 1. **Tur 1:** `D×4` ile plakaya geç ve bekle (~3 sn, oyuncu mor kapıdan geçsin). Sonra `A` (pedden ana karaya dönülür), `A`, `D` (yeniden adaya), `A` ile anahtara bas. CLONE.
+> 2. **Tur 2:** Klon pedden çıkınca `D×3` ile geç, `W×2 A W×2 D×4 S×2`, anahtar açılınca `S×2`.
+>
+> Ders: tek kayıt iki işi sırayla yapar. Yalnız plakayı tutmak son kapıyı, klonun arkasından geçmek ilk kapıyı kapalı bırakır. Testler: `LevelTwentySevenTests`.
+
 ## Amaç
 
 - Anahtar, ışınlayıcının öbür yakasında, B'nin hemen yanındadır. Kapı da o yakadadır ama B'den 12 adım uzaktadır. Pencere kısadır (N = 1,0 sn).

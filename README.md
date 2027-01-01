@@ -78,7 +78,7 @@ The challenge is planning: what each recording must do, how long it must wait an
 
 ## ✨ Features
 
-- **30 handcrafted levels and a tutorial.** Each new mechanic gets its own introduction levels before combination puzzles mix them, ending with three-clone, four-turn finals.
+- **40 levels and a tutorial.** Each new mechanic gets its own introduction levels before combination puzzles mix them, ending with three-clone, four-turn finals and ten volcano levels for planners.
 - **Eight mechanics:** pressure plates and sliding doors, ramps, pushable crates, the resonance lock, collapsing tiles, timed switches, teleporter pairs and laser gates.
 - **Deterministic replay.** Clones keep their original timing in every turn. A blocked step is skipped and never lets a clone pass through a closed door.
 - **Readable cause and effect.** Mechanics are colour-linked (cyan, magenta and amber; violet for teleporters, paired by shape). Clones render as holograms and VFX mark plate presses, door movement and crate pushes.
@@ -116,6 +116,7 @@ The challenge is planning: what each recording must do, how long it must wait an
 | 22–23 | Laser gates | A door stays open while an actor or crate cuts the beam; a crate is a holder that never leaves |
 | 24–26 | Combinations | Two mechanics per level under tighter timing |
 | 27–30 | Finals | Up to four turns and three clones at once |
+| 31–40 | Volcano | Existing mechanics combined; two clones, longer plans |
 
 ## 🧠 Technical highlights
 
@@ -144,7 +145,7 @@ Use `-TestFilter <TestName>` to run a single test.
 
 ```text
 Assets/
-  Scenes/          MainMenu, Level_Tutorial, Level_1 … Level_30, _LevelTemplate
+  Scenes/          MainMenu, Level_Tutorial, Level_1 … Level_40, _LevelTemplate
   Scripts/         Player, Recording, Clone, Level, Mechanics, UI, VFX, Audio
   Prefabs/         Player, Clone, mechanics, environment tiles and VFX
   Editor/          Art and HUD builder tools
@@ -166,6 +167,7 @@ The goal is to take the game through the full cycle, from concept to development
 - [x] 12 levels with plates, doors, ramps and crates
 - [x] Neon visual pass: mechanics, characters, lighting, HUD
 - [x] Tutorial level and planning phase before the first move
+- [x] Levels 31–40 in the volcano, with two clones and harder planning
 - [x] Levels 13–30 with collapsing tiles, timed switches, teleporters and laser gates
 - [x] Mobile performance pass, phase 1 (merged floors, leaner props)
 - [ ] Mobile performance phase 2 and on-device testing

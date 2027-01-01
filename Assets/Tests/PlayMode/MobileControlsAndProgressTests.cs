@@ -129,10 +129,10 @@ namespace TemporalEcho.Tests
             Assert.That(ContinueLevel(), Is.EqualTo(3), "A level left halfway is opened again.");
             Record("Level_3", 10f);
             Assert.That(ContinueLevel(), Is.EqualTo(4));
-            SetLastPlayed(30);
-            Record("Level_30", 10f);
+            SetLastPlayed(40);
+            Record("Level_40", 10f);
             Assert.That(ContinueLevel(), Is.EqualTo(1), "Skipped levels come after the last one.");
-            for (int level = 1; level <= 30; level++)
+            for (int level = 1; level <= 40; level++)
             {
                 Record("Level_" + level, 10f);
             }

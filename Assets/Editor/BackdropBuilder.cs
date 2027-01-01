@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 /// Level environments. Tools/Blender/build_backdrops.py bakes the props of each theme and the ground of each level, with
 /// its slabs and blocks set into it, into Assets/Editor/BackdropData; this builder turns that data into meshes, materials
 /// and prefabs and places them. After moving tiles or walls: Export Level Layouts, run the script, Build, Place.
-/// Levels 1-10 and the tutorial use the lab, 11-20 the city, 21-30 the rainforest. Safe to re-run.
+/// Levels 1-10 and the tutorial use the lab, 11-20 the city, 21-30 the rainforest, 31-40 the volcano. Safe to re-run.
 /// </summary>
 public static class BackdropBuilder
 {
@@ -22,17 +22,18 @@ public static class BackdropBuilder
     private const string MeshFolder = "Assets/Models/Environment/Backdrops";
     private const string MaterialFolder = "Assets/Materials/Environment";
     private const string PrefabFolder = "Assets/Prefabs/Environment";
-    private static readonly string[] Themes = { "Lab", "City", "Rainforest" };
+    private static readonly string[] Themes = { "Lab", "City", "Rainforest", "Volcano" };
 
     // Colour around and below the backdrop, only seen on extreme aspect ratios.
     private static readonly Color[] ClearColors =
     {
-        new Color(0.05f, 0.075f, 0.12f), new Color(0.055f, 0.045f, 0.13f), new Color(0.03f, 0.09f, 0.085f)
+        new Color(0.05f, 0.075f, 0.12f), new Color(0.055f, 0.045f, 0.13f), new Color(0.03f, 0.09f, 0.085f),
+        new Color(0.10f, 0.04f, 0.045f)
     };
 
     // The baked sun direction in build_backdrops.py: shadows fall sideways, where the player can see them.
     private static readonly Vector3 KeyLightAngles = new Vector3(50f, 51.3f, 0f);
-    private static readonly float[] GroundGrain = { 0.10f, 0.22f, 0.36f };
+    private static readonly float[] GroundGrain = { 0.10f, 0.22f, 0.36f, 0.40f };
     private const string GroundFolder = "Assets/Models/Environment/Grounds";
     private const string GroundName = "LevelGround";
     private const string DetailPath = "Assets/Textures/Environment/Ground_Detail.png";
@@ -40,12 +41,14 @@ public static class BackdropBuilder
     // Collapsing tiles and ramps are moving prefabs, so they get lit materials in the theme's slab and block colour.
     private static readonly Color[] SlabColors =
     {
-        new Color(0.74f, 0.79f, 0.86f), new Color(0.72f, 0.70f, 0.80f), new Color(0.78f, 0.77f, 0.66f)
+        new Color(0.74f, 0.79f, 0.86f), new Color(0.72f, 0.70f, 0.80f), new Color(0.78f, 0.77f, 0.66f),
+        new Color(0.76f, 0.72f, 0.71f)
     };
 
     private static readonly Color[] RampColors =
     {
-        new Color(0.62f, 0.68f, 0.78f), new Color(0.60f, 0.58f, 0.74f), new Color(0.66f, 0.68f, 0.60f)
+        new Color(0.62f, 0.68f, 0.78f), new Color(0.60f, 0.58f, 0.74f), new Color(0.66f, 0.68f, 0.60f),
+        new Color(0.58f, 0.52f, 0.56f)
     };
 
     [MenuItem("Temporal Echo/Art/Build Backdrop Assets")]

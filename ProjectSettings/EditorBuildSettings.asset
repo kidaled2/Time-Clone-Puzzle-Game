@@ -101,6 +101,36 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Level_30.unity
     guid: 17dcfafeb30b8cc4f8fcd5e137f3993b
+  - enabled: 1
+    path: Assets/Scenes/Level_31.unity
+    guid: 857f6b100258b3f4d9058476ed5efc87
+  - enabled: 1
+    path: Assets/Scenes/Level_32.unity
+    guid: cc9bb1edb95319f42ac4e68e5f20e1bf
+  - enabled: 1
+    path: Assets/Scenes/Level_33.unity
+    guid: 26b6e184384f1524bbf53ff77b68fa81
+  - enabled: 1
+    path: Assets/Scenes/Level_34.unity
+    guid: 289c0241631459542aee925655e55799
+  - enabled: 1
+    path: Assets/Scenes/Level_35.unity
+    guid: ac04247ab7fb1094da6acfb9d96d0bfb
+  - enabled: 1
+    path: Assets/Scenes/Level_36.unity
+    guid: 8e2f05f1ae54ce743ae23cebef0ab5f9
+  - enabled: 1
+    path: Assets/Scenes/Level_37.unity
+    guid: 6595642a79090f143aeda77971ca1622
+  - enabled: 1
+    path: Assets/Scenes/Level_38.unity
+    guid: 64ae01001cffc664e8107c31abb662b8
+  - enabled: 1
+    path: Assets/Scenes/Level_39.unity
+    guid: 601ec44e27988ce47b48a3edd27232cb
+  - enabled: 1
+    path: Assets/Scenes/Level_40.unity
+    guid: d730c005bdf2feb4b90a2c99534a9e8b
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

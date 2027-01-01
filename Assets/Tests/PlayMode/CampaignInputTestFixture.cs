@@ -76,14 +76,7 @@ namespace TemporalEcho.Tests
         {
             for (int i = 0; i < count; i++)
             {
-                if (touch)
-                {
-                    Vector2 direction = key == Key.W ? Vector2.up : key == Key.S ? Vector2.down :
-                        key == Key.A ? Vector2.left : Vector2.right;
-                    Vector2 start = new Vector2(Screen.width * 0.4f, Screen.height * 0.3f);
-                    yield return Touch(start, start + direction * 100f);
-                }
-                else yield return Press(key);
+                yield return Step(key);
                 yield return new WaitForSeconds(0.24f);
             }
         }
@@ -97,16 +90,22 @@ namespace TemporalEcho.Tests
             for (int i = 0; i < count; i++)
             {
                 float next = Time.time + interval;
-                if (touch)
-                {
-                    Vector2 direction = key == Key.W ? Vector2.up : key == Key.S ? Vector2.down :
-                        key == Key.A ? Vector2.left : Vector2.right;
-                    Vector2 start = new Vector2(Screen.width * 0.4f, Screen.height * 0.3f);
-                    yield return Touch(start, start + direction * 100f);
-                }
-                else yield return Press(key);
+                yield return Step(key);
                 while (Time.time < next) yield return null;
             }
+        }
+
+        /// <summary>One move as a key press or a swipe, without waiting for the step to finish.</summary>
+        protected IEnumerator Step(Key key)
+        {
+            if (touch)
+            {
+                Vector2 direction = key == Key.W ? Vector2.up : key == Key.S ? Vector2.down :
+                    key == Key.A ? Vector2.left : Vector2.right;
+                Vector2 start = new Vector2(Screen.width * 0.4f, Screen.height * 0.3f);
+                yield return Touch(start, start + direction * 100f);
+            }
+            else yield return Press(key);
         }
 
         private IEnumerator Press(Key key)

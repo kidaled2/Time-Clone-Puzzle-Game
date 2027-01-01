@@ -31,7 +31,7 @@ namespace TemporalEcho.Tests
         public void TheEditorHasEveryLevelOpen()
         {
             Assert.That(AllOpen.GetValue(null), Is.True);
-            Assert.That(IsOpen(30), Is.True);
+            Assert.That(IsOpen(40), Is.True);
         }
 
         [Test]

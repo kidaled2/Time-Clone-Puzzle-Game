@@ -11,6 +11,23 @@ namespace TemporalEcho.Tests
     public class MenuBackdropTests
     {
         [UnityTest]
+        public IEnumerator TheMenuLinksToThePrivacyPolicy()
+        {
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            Component links = GameObject.Find("PrivacyLinks").GetComponent("PrivacyLinks");
+            Transform policy = links.transform.Find("PolicyLink");
+            Assert.That(policy.gameObject.activeInHierarchy, Is.True);
+            var pressed = policy.GetComponent<UnityEngine.UI.Button>().onClick;
+            Assert.That(pressed.GetPersistentEventCount(), Is.EqualTo(1));
+            Assert.That(pressed.GetPersistentTarget(0), Is.SameAs(links));
+            Assert.That(pressed.GetPersistentMethodName(0), Is.EqualTo("OnPolicyPressed"));
+
+            var address = (string)links.GetType().Assembly.GetType("TimeClone.Ads.AdIds").GetField("PrivacyPolicyUrl").GetValue(null);
+            Assert.That(address, Is.EqualTo("https://kidaled2.github.io/privacy.html"));
+        }
+
+        [UnityTest]
         public IEnumerator EchoesRepeatTheRecordedStepsAndOpenTheWayToTheExit()
         {
             yield return SceneManager.LoadSceneAsync("MainMenu");

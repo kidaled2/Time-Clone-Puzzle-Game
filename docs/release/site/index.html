@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temporal Echo</title>
+<meta name="description" content="A puzzle game for Android. Record your moves, then solve each puzzle together with your past self.">
+<meta property="og:title" content="Temporal Echo">
+<meta property="og:description" content="Record your moves, then solve each puzzle together with your past self.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kidaled2.github.io/">
+<meta property="og:image" content="https://kidaled2.github.io/img/share.jpg">
+<link rel="icon" href="img/icon.png">
+<style>
+:root { color-scheme: dark; --ink: #0d0f2b; --text: #eef1ff; --soft: #b6bde0; --cyan: #7fe9f7; --magenta: #ff5be0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ink); color: var(--text); font: 1.0625rem/1.6 system-ui, sans-serif; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--cyan); }
+a:focus-visible { outline: 3px solid var(--magenta); outline-offset: 3px; }
+h2 { margin: 0 0 .75rem; font-size: clamp(1.6rem, 3.5vw, 2.25rem); line-height: 1.2; text-wrap: balance; }
+p { margin: 0 0 1rem; max-width: 36rem; }
+.wrap { width: min(70rem, 100% - 2.5rem); margin-inline: auto; }
+
+.hero { background: linear-gradient(90deg, var(--ink) 24%, rgb(13 15 43 / .35) 48%, transparent 65%), linear-gradient(0deg, var(--ink), transparent 30%), url(img/city.jpg) 22vw 45% / max(100vw, 80rem) auto no-repeat var(--ink); }
+.hero .wrap { display: flex; flex-direction: column; justify-content: center; min-height: min(44rem, 92vh); padding-block: 3rem; }
+.hero h1 { margin: 0 0 1.5rem; }
+.hero h1 img { width: min(27rem, 100%); }
+.hero p { max-width: 27rem; font-size: 1.25rem; line-height: 1.45; }
+.status { color: var(--cyan); font-weight: 600; }
+
+.how { padding-block: 5rem; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 2rem; margin: 2.5rem 0 0; padding: 0; list-style: none; }
+.steps li { padding-top: 1rem; border-top: 3px solid var(--cyan); color: var(--soft); }
+.steps li:nth-child(2) { border-color: var(--magenta); }
+.steps li:nth-child(3) { border-color: #4be38a; }
+.steps strong { display: block; color: var(--text); font-size: 1.2rem; }
+
+.place { display: grid; grid-template-columns: 3fr 2fr; gap: 2.5rem; align-items: center; margin-bottom: 4rem; }
+.place:nth-child(even) { grid-template-columns: 2fr 3fr; }
+.place:nth-child(even) img { order: 2; }
+.place img { border-radius: .5rem; }
+.place p { color: var(--soft); }
+
+.closing { padding-block: 3.5rem; background: #171a40; }
+footer { padding-block: 2.5rem; color: var(--soft); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: .5rem 2rem; }
+
+@media (max-width: 44rem) {
+  .hero { background: linear-gradient(0deg, var(--ink) 38%, rgb(13 15 43 / .35)), url(img/city.jpg) 50% 0 / auto 70% no-repeat; }
+  .hero .wrap { justify-content: flex-end; }
+  .how { padding-block: 3rem; }
+  .place, .place:nth-child(even) { grid-template-columns: 1fr; gap: 1.25rem; margin-bottom: 3rem; }
+  .place:nth-child(even) img { order: 0; }
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <h1><img src="img/title.png" width="880" height="385" alt="Temporal Echo: Rewrite the Timeline"></h1>
+    <p>Record your moves, then solve each puzzle together with your past self.</p>
+    <p class="status">Coming to Google Play for Android</p>
+  </div>
+</header>
+
+<main>
+  <section class="how wrap">
+    <h2>You are the only one here, and that is enough</h2>
+    <p>Every door needs someone to hold it open. In Temporal Echo, that someone is you, a few seconds ago.</p>
+    <ol class="steps">
+      <li><strong>Walk</strong> Step onto a pressure plate. The door opens, but only while you stand there.</li>
+      <li><strong>Press CLONE</strong> Time starts over. Your echo repeats every step you took, at exactly the same moment.</li>
+      <li><strong>Take the other path</strong> Go through the door your echo is holding open and reach the exit.</li>
+    </ol>
+  </section>
+
+  <div class="wrap">
+    <section class="place">
+      <img src="img/lab.jpg" width="1200" height="675" loading="lazy" alt="A laboratory level with a ramp, a wooden crate, a cyan echo and a magenta echo">
+      <div>
+        <h2>40 levels</h2>
+        <p>Start with one plate and one door. Later you push crates, cross tiles that collapse behind you, and work with timed switches, teleporters, laser gates and up to three echoes at once.</p>
+      </div>
+    </section>
+    <section class="place">
+      <img src="img/forest.jpg" width="1200" height="675" loading="lazy" alt="A rainforest level where a crate blocks a cyan laser beam">
+      <div>
+        <h2>No luck, only timing</h2>
+        <p>Echoes always do exactly what you did. The clock waits for your first move, so you can study the board for as long as you like. You can also play offline.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="closing">
+    <div class="wrap">
+      <h2>Solve it with your past self</h2>
+      <p>Walk to the plate, press CLONE and time starts over. While your echo repeats every step you took, go through the door it is holding open. Temporal Echo is a free puzzle game with 40 levels. Coming soon to Google Play.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Kidaled</span>
+    <a href="privacy.html">Privacy Policy</a>
+    <a href="privacy.html#tr" lang="tr">Gizlilik Politikası</a>
+    <a href="mailto:kidaled2@gmail.com">Contact</a>
+  </div>
+</footer>
+</body>
+</html>

@@ -13,8 +13,8 @@ namespace TimeClone.Ads
         public const string LiveApp = "";
         public const string LiveInterstitial = "";
 
-        /// <summary>Public address of the privacy policy; its menu link stays hidden while this is empty.</summary>
-        public const string PrivacyPolicyUrl = "";
+        /// <summary>Public address of the privacy policy. The menu link stays hidden while this is empty.</summary>
+        public const string PrivacyPolicyUrl = "https://kidaled2.github.io/privacy.html";
 
 #if TEMPORAL_ECHO_LIVE_ADS
         public const string Interstitial = LiveInterstitial;

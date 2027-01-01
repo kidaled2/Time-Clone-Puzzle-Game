@@ -15,5 +15,5 @@ MonoBehaviour:
   levelName: Level_30
   levelIndex: 30
   maxTurns: 4
-  nextSceneName: MainMenu
-  nextSceneIndex: 0
+  nextSceneName: Level_31
+  nextSceneIndex: 32
