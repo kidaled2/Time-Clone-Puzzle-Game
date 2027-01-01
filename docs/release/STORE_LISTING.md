@@ -20,8 +20,8 @@ Every turn you record becomes part of the plan. Where should your first echo sta
 40 LEVELS
 Start with one plate and one door. Later levels add crates to push, tiles that collapse behind you, timed switches, teleporters and laser gates, and in the end you work with three echoes at once.
 
-THREE PLACES TO EXPLORE
-Cross a quiet laboratory, a neon city street and a rainforest in the rain.
+FOUR PLACES TO EXPLORE
+Cross a quiet laboratory, a neon city street, a rainforest in the rain and a volcano ringed by lava.
 
 FAIR AND PREDICTABLE
 Echoes always do exactly what you did. There is no luck, only timing. The clock waits until your first move, so you can study the board for as long as you like.
@@ -52,8 +52,8 @@ Kaydettiğin her tur planın bir parçası olur. İlk yankın nerede durmalı? �
 40 BÖLÜM
 Bir plaka ve bir kapıyla başlarsın. Sonra itilen kutular, arkandan çöken karolar, zamanlı anahtarlar, ışınlayıcılar ve lazer kapıları gelir. Sonunda aynı anda üç yankıyla çalışırsın.
 
-ÜÇ FARKLI MEKÂN
-Sessiz bir laboratuvardan, neon ışıklı bir şehir sokağından ve yağmur altındaki bir ormandan geç.
+DÖRT FARKLI MEKÂN
+Sessiz bir laboratuvardan, neon ışıklı bir şehir sokağından, yağmur altındaki bir ormandan ve lavlarla çevrili bir yanardağdan geç.
 
 ADİL VE ÖNGÖRÜLEBİLİR
 Yankılar her zaman tam olarak senin yaptığını yapar. Şans yok, zamanlama var. Süre ilk hamlene kadar başlamaz, tahtayı istediğin kadar inceleyebilirsin.
