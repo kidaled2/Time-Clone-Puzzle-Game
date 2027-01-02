@@ -30,7 +30,7 @@ namespace TimeClone.UI
             }
         }
 
-        private MusicVolumeControl audioControl;
+        private SettingsPanel settings;
 
         private void Start()
         {
@@ -39,7 +39,7 @@ namespace TimeClone.UI
                 startLabel.text = GetContinueLevel() > 1 ? "CONTINUE" : "START";
             }
 
-            audioControl = GetComponentInChildren<MusicVolumeControl>(true);
+            settings = GetComponentInChildren<SettingsPanel>(true);
             OnBackToMainMenu();
         }
 
@@ -51,9 +51,9 @@ namespace TimeClone.UI
                 return;
             }
 
-            if (audioControl != null && audioControl.IsOpen)
+            if (settings != null && settings.IsOpen)
             {
-                audioControl.Hide();
+                settings.GoBack();
             }
             else if (levelSelectPanel != null && levelSelectPanel.activeSelf)
             {

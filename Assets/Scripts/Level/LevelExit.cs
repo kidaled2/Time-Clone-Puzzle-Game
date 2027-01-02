@@ -93,6 +93,7 @@ public class LevelExit : MonoBehaviour
         }
 
         PlayAchievementSound();
+        Haptics.Strong();
 
         if (VFXManager.Instance != null)
         {

@@ -2,7 +2,7 @@
 
 Durum: **tasarım, uygulamaya hazır** (otonom mod, T13). Bölümler: [LEVEL_19](LEVEL_19.md), [LEVEL_20](LEVEL_20.md), [LEVEL_21](LEVEL_21.md). İşaretler: **[kod]** = depoda doğrulandı (10 Aralık 2026, `6920816`), **[niyet]** = tasarım kararı, uygulanınca doğrulanacak.
 
-Kullanıcı kararları: renk **menekşe** (HUD Violet `(0.66, 0.42, 1)` **[kod: HudArtBuilder.cs:39]**). Çiftler **şekille** eşleşir (daire–daire, kare–kare). Numara yoktur. Plaka ve kapı renkleri değişmez.
+Kullanıcı kararları: renk **menekşe** (HUD Violet `(0.66, 0.42, 1)`). Çiftler **şekille** eşleşir (daire–daire, kare–kare). Numara yoktur. Plaka ve kapı renkleri değişmez.
 
 ## Özet
 

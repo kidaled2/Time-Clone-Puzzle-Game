@@ -1,12 +1,15 @@
+using TimeClone.Level;
 using UnityEngine;
 
 /// <summary>
 /// Runs phones at 60 FPS or a little more instead of the 30 FPS mobile default, so swipes and clone replays stay
-/// smooth. Desktop builds keep their existing vSync behaviour.
+/// smooth. The battery saver halves that. Desktop builds keep their existing vSync behaviour.
 /// </summary>
 public static class FrameRateBootstrap
 {
     public const int MinimumMobileFrameRate = 60;
+
+    private static int fullFrameRate;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Apply()
@@ -18,8 +21,18 @@ public static class FrameRateBootstrap
 
         QualitySettings.vSyncCount = 0;
         double refreshRate = HighestRefreshRate();
-        Application.targetFrameRate = FrameRateFor(refreshRate);
+        fullFrameRate = FrameRateFor(refreshRate);
+        Refresh();
         Debug.Log($"Frame rate target {Application.targetFrameRate} for a {refreshRate:0} Hz screen");
+    }
+
+    /// <summary>Applies the battery saver setting; half the full rate still divides the refresh rate evenly.</summary>
+    public static void Refresh()
+    {
+        if (fullFrameRate > 0)
+        {
+            Application.targetFrameRate = DeviceSettings.BatterySaver ? fullFrameRate / 2 : fullFrameRate;
+        }
     }
 
     /// <summary>

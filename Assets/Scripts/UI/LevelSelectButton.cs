@@ -5,15 +5,23 @@ using UnityEngine.UI;
 
 namespace TimeClone.UI
 {
+    /// <summary>One tile of the level grid: open, finished with its best time, next to play, or locked.</summary>
     public class LevelSelectButton : MonoBehaviour
     {
-        private const float LockedAlpha = 0.45f;
+        private const float LockedAlpha = 0.55f;
+        // The number moves up to make room for the line or the lock under it.
+        private const float NumberY = 6f;
+        private const float NumberWithLineY = 24f;
 
         [SerializeField] private int levelSceneIndex;
         [SerializeField] private MainMenuManager menuManager;
+        [SerializeField] private TextMeshProUGUI numberLabel;
         [SerializeField] private TextMeshProUGUI bestTimeLabel;
-        [Tooltip("Frame of the level that CONTINUE opens.")]
-        [SerializeField] private Sprite nextLevelFrame;
+        [SerializeField] private GameObject lockIcon;
+        [SerializeField] private GameObject doneMark;
+        [Header("The level that CONTINUE opens")]
+        [SerializeField] private Color nextColor = Color.cyan;
+        [SerializeField] private Color nextTextColor = Color.black;
 
         public int LevelSceneIndex => levelSceneIndex;
 
@@ -22,26 +30,6 @@ namespace TimeClone.UI
         {
             levelSceneIndex = sceneIndex;
             Refresh();
-        }
-
-        /// <summary>The level name sits in the middle of the frame and moves up only to make room for a second line.</summary>
-        private void PlaceLabels(bool hasSecondLine)
-        {
-            foreach (TextMeshProUGUI label in GetComponentsInChildren<TextMeshProUGUI>(true))
-            {
-                float y = -26f;
-                if (label != bestTimeLabel)
-                {
-                    y = hasSecondLine ? 15f : 0f;
-                    label.fontSize = hasSecondLine ? 34f : 38f;
-                }
-
-                RectTransform rect = label.rectTransform;
-                rect.anchorMin = new Vector2(rect.anchorMin.x, 0.5f);
-                rect.anchorMax = new Vector2(rect.anchorMax.x, 0.5f);
-                rect.sizeDelta = new Vector2(rect.sizeDelta.x, label.fontSize * 1.3f);
-                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, y);
-            }
         }
 
         private void Start()
@@ -58,9 +46,11 @@ namespace TimeClone.UI
             }
 
             Refresh();
-            if (nextLevelFrame != null && name == LevelSelectPager.ButtonPrefix + MainMenuManager.GetContinueLevel())
+            if (name == LevelSelectPager.ButtonPrefix + MainMenuManager.GetContinueLevel())
             {
-                GetComponent<Image>().sprite = nextLevelFrame;
+                GetComponent<Image>().color = nextColor;
+                numberLabel.color = nextTextColor;
+                bestTimeLabel.color = nextTextColor;
             }
         }
 
@@ -81,30 +71,14 @@ namespace TimeClone.UI
             }
 
             group.alpha = open ? 1f : LockedAlpha;
-            if (bestTimeLabel == null)
-            {
-                return;
-            }
+            lockIcon.SetActive(!open);
 
-            if (!open)
-            {
-                bestTimeLabel.gameObject.SetActive(true);
-                bestTimeLabel.text = "LOCKED";
-                bestTimeLabel.color = Color.white;
-                PlaceLabels(true);
-            }
-            else if (GameProgress.TryGetBestTime(levelSceneIndex, out float bestSeconds))
-            {
-                bestTimeLabel.gameObject.SetActive(true);
-                bestTimeLabel.text = $"BEST {FormatSeconds(bestSeconds)}s";
-                PlaceLabels(true);
-            }
-            else
-            {
-                bestTimeLabel.text = string.Empty;
-                bestTimeLabel.gameObject.SetActive(false);
-                PlaceLabels(false);
-            }
+            float bestSeconds = 0f;
+            bool hasBest = open && GameProgress.TryGetBestTime(levelSceneIndex, out bestSeconds);
+            doneMark.SetActive(hasBest);
+            bestTimeLabel.gameObject.SetActive(hasBest);
+            bestTimeLabel.text = hasBest ? $"BEST {FormatSeconds(bestSeconds)}s" : string.Empty;
+            numberLabel.rectTransform.anchoredPosition = new Vector2(0f, open && !hasBest ? NumberY : NumberWithLineY);
         }
 
         private static string FormatSeconds(float seconds)

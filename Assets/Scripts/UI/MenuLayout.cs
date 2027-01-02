@@ -12,10 +12,11 @@ namespace TimeClone.UI
         // Baked scenery ends here, in world units from the middle of the screen (visible_uv in build_backdrops.py).
         private const float SceneryHalfWidth = 14.4f;
         private const float SceneryHalfHeight = 13.2f;
+        // Half of the button column with a margin to the screen edge, in canvas units.
+        private const float ColumnHalfWidth = 294f;
 
         [SerializeField] private RectTransform canvasRect;
         [SerializeField] private RectTransform menuPanel;
-        [SerializeField] private RectTransform audioPanel;
         [SerializeField] private RectTransform logo;
         [SerializeField] private RectTransform shade;
         [Tooltip("Half of the board's size on screen with a small margin, in world units.")]
@@ -35,7 +36,6 @@ namespace TimeClone.UI
 
         private Camera menuCamera;
         private Vector3 centredPosition;
-        private Vector2 audioPosition;
         private Vector2 appliedCanvas;
         private float appliedSize;
 
@@ -43,7 +43,6 @@ namespace TimeClone.UI
         {
             menuCamera = GetComponent<Camera>();
             centredPosition = transform.position;
-            audioPosition = audioPanel.anchoredPosition;
         }
 
         private void LateUpdate()
@@ -82,13 +81,15 @@ namespace TimeClone.UI
                 transform.position = centredPosition - transform.up * rise;
             }
 
+            // Nearly square screens leave less room beside the board than the buttons need.
+            float scale = Mathf.Min(1f, (canvas.x * 0.5f - Mathf.Abs(column.x)) / ColumnHalfWidth);
             menuPanel.anchoredPosition = column;
-            audioPanel.anchoredPosition = audioPosition + column;
+            menuPanel.localScale = new Vector3(scale, scale, 1f);
             float width = Mathf.Min(wide ? wideLogoWidth : tallLogoWidth, maxLogoWidth);
             float height = width * logo.sizeDelta.y / logo.sizeDelta.x;
             float top = canvas.y * 0.5f - height * 0.5f - 20f;
-            logo.sizeDelta = new Vector2(width, height);
-            logo.anchoredPosition = new Vector2(0f, Mathf.Min(wide ? wideLogoY : tallLogoY, top) - column.y);
+            logo.sizeDelta = new Vector2(width, height) / scale;
+            logo.anchoredPosition = new Vector2(0f, (Mathf.Min(wide ? wideLogoY : tallLogoY, top) - column.y) / scale);
 
             // The shade is dark on its left side; tall screens keep the scenery clear.
             shade.gameObject.SetActive(wide);

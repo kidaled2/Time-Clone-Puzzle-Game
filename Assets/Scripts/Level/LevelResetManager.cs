@@ -152,6 +152,7 @@ public class LevelResetManager : MonoBehaviour
         }
 
         isResetting = true;
+        Haptics.Strong();
         recorder.StopRecording();
         List<MovementFrame> frames = recorder.GetRecordedFrames();
         EnsureFirstMoveFrameRecorded(frames);

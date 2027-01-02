@@ -114,7 +114,7 @@ namespace TemporalEcho.Tests
             Assert.That(root.Cast<Transform>().Count(t => t.name.StartsWith("Theme_") && t.gameObject.activeSelf), Is.EqualTo(1));
 
             var corners = new Vector3[4];
-            foreach (string name in new[] { "Logo", "StartButton", "HowToPlayButton", "SelectLevelButton", "AudioButton" })
+            foreach (string name in new[] { "Logo", "StartButton", "HowToPlayButton", "SelectLevelButton", "SettingsButton" })
             {
                 ((RectTransform)GameObject.Find(name).transform).GetWorldCorners(corners);
                 foreach (Vector3 corner in corners)
@@ -122,6 +122,30 @@ namespace TemporalEcho.Tests
                     Assert.That(corner.x, Is.InRange(0f, Screen.width), name + " fits horizontally");
                     Assert.That(corner.y, Is.InRange(0f, Screen.height), name + " fits vertically");
                 }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheButtonsFitOnAFourByThreeTablet()
+        {
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            Camera camera = Camera.main;
+            camera.aspect = 4f / 3f;
+            yield return null;
+            yield return null;
+            // The size of the menu's canvas on a 1440 x 1080 screen.
+            var canvas = new Vector2(1663f, 1247f);
+            Component layout = camera.GetComponent("MenuLayout");
+            layout.GetType().GetMethod("Apply", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(layout, new object[] { canvas, camera.orthographicSize });
+            foreach (string name in new[] { "StartButton", "HowToPlayButton", "SelectLevelButton", "SettingsButton" })
+            {
+                var button = (RectTransform)GameObject.Find(name).transform;
+                var panel = (RectTransform)button.parent;
+                float middle = panel.anchoredPosition.x + button.anchoredPosition.x * panel.localScale.x;
+                float half = button.rect.width * 0.5f * panel.localScale.x;
+                Assert.That(Mathf.Abs(middle) + half, Is.LessThan(canvas.x * 0.5f), name + " fits horizontally");
             }
         }
     }

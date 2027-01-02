@@ -438,6 +438,7 @@ namespace TimeClone.Player
         private void TryPlayBlockedBump(Vector3 worldDirection)
         {
             OnMoveBlocked?.Invoke();
+            Haptics.Tap();
             PlayClip(bumpClips, ref lastBumpClipIndex, bumpVolume);
 
             if (!playBlockedBump || bumpDistance <= 0f || visualTransform == null || visualTransform == transform)

@@ -22,7 +22,9 @@ namespace TimeClone.UI
         [SerializeField] private Button previousButton;
         [SerializeField] private Button nextButton;
         [SerializeField] private TextMeshProUGUI pageLabel;
-        [SerializeField, Min(1)] private int levelsPerPage = 15;
+        [SerializeField, Min(1)] private int levelsPerPage = 10;
+        [Tooltip("Name of the environment on each page.")]
+        [SerializeField] private string[] pageNames = new string[0];
         [SerializeField, Min(10f)] private float swipeThreshold = 120f;
 
         private readonly SortedDictionary<int, GameObject> buttonsByLevel = new SortedDictionary<int, GameObject>();
@@ -76,7 +78,8 @@ namespace TimeClone.UI
             if (pageLabel != null)
             {
                 pageLabel.gameObject.SetActive(paged);
-                pageLabel.text = (CurrentPage + 1) + " / " + pageCount;
+                string pageName = CurrentPage < pageNames.Length ? pageNames[CurrentPage] + "   " : string.Empty;
+                pageLabel.text = pageName + (CurrentPage + 1) + " / " + pageCount;
             }
         }
 
@@ -177,7 +180,7 @@ namespace TimeClone.UI
                 if (text.name.EndsWith("_Label"))
                 {
                     text.name = ButtonPrefix + level + "_Label";
-                    text.text = "LEVEL " + level;
+                    text.text = level.ToString();
                 }
             }
 

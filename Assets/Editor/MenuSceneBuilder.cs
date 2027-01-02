@@ -159,7 +159,6 @@ public static class MenuSceneBuilder
         data.FindProperty("boardHalfHeight").floatValue = 3.2f;
         data.FindProperty("tallBoardRise").floatValue = 0.6f;
         data.FindProperty("menuPanel").objectReferenceValue = canvas.Find("MainMenuPanel");
-        data.FindProperty("audioPanel").objectReferenceValue = canvas.Find("AudioSettingsPanel");
         data.FindProperty("logo").objectReferenceValue = canvas.Find("MainMenuPanel/Logo");
         data.FindProperty("shade").objectReferenceValue = canvas.Find("BackgroundDimOverlay");
         data.ApplyModifiedPropertiesWithoutUndo();
@@ -400,12 +399,6 @@ public static class MenuSceneBuilder
         fadeImage.color = new Color(Navy.r, Navy.g, Navy.b, 0f);
         fadeImage.raycastTarget = false;
         fadeImage.enabled = false;
-
-        // Nearly solid buttons: props behind them must not show through the labels.
-        foreach (Button button in canvas.Find("MainMenuPanel").GetComponentsInChildren<Button>(true))
-        {
-            button.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.94f);
-        }
 
         Transform logo = canvas.Find("MainMenuPanel/Logo");
         logo.gameObject.SetActive(true);

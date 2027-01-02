@@ -114,11 +114,11 @@ namespace TemporalEcho.Tests
             Assert.That(panel.activeSelf, Is.True, "Back pauses the level");
             Assert.That(Time.timeScale, Is.Zero);
 
-            GameObject audio = panel.transform.Find("PauseMenuCard/AudioSettingsPanel").gameObject;
-            ButtonNamed("AudioButton").onClick.Invoke();
-            Assert.That(audio.activeSelf, Is.True);
+            GameObject settings = panel.transform.Find("SettingsPanel").gameObject;
+            ButtonNamed("SettingsButton").onClick.Invoke();
+            Assert.That(settings.activeSelf, Is.True);
             yield return Back();
-            Assert.That(audio.activeSelf, Is.False, "Back closes the audio panel first");
+            Assert.That(settings.activeSelf, Is.False, "Back closes the settings first");
             Assert.That(panel.activeSelf, Is.True);
             yield return Back();
             Assert.That(panel.activeSelf, Is.False, "Back resumes the level");

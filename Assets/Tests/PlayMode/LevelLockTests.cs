@@ -68,7 +68,7 @@ namespace TemporalEcho.Tests
             Assert.That(LevelButton(1).interactable, Is.True);
             Assert.That(LevelButton(2).interactable, Is.True);
             Assert.That(LevelButton(3).interactable, Is.False);
-            Assert.That(LevelButton(15).interactable, Is.False);
+            Assert.That(LevelButton(10).interactable, Is.False);
         }
 
         [Test]

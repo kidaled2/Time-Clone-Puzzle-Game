@@ -37,7 +37,7 @@ namespace TimeClone.UI
             if (GameProgress.TryGetBestTime(targetSceneIndex, out float bestSeconds))
             {
                 bestTimeLabel.gameObject.SetActive(true);
-                bestTimeLabel.text = $"Best time: {FormatSeconds(bestSeconds)} seconds";
+                bestTimeLabel.text = $"BEST {FormatSeconds(bestSeconds)}s";
             }
             else
             {

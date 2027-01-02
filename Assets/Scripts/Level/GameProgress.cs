@@ -134,6 +134,15 @@ namespace TimeClone.Level
             return isFaster && hadBest;
         }
 
+        /// <summary>Starts over: no completed levels, no best times and nothing to continue.</summary>
+        public static void Clear()
+        {
+            data = new SaveData();
+            Write();
+            // The backup still holds the old progress and would bring it back after a read error.
+            File.Delete(FilePath + ".bak");
+        }
+
         private static LevelRecord Find(string sceneName)
         {
             foreach (LevelRecord record in Data.levels)

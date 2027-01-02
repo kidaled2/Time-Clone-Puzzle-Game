@@ -10,19 +10,23 @@ using UnityEngine.UI;
 
 namespace TemporalEcho.Tests
 {
-    /// <summary>Swipe directions, the frame rate rule, saved progress, CONTINUE and the two volume sliders.</summary>
+    /// <summary>Swipe directions, the frame rate rule, saved progress, CONTINUE and the settings screen.</summary>
     public sealed class MobileControlsAndProgressTests
     {
         private const string MusicKey = "MusicVolume";
         private const string EffectsKey = "EffectsVolume";
         private float savedMusic;
         private float savedEffects;
+        private int savedVibration;
+        private int savedBatterySaver;
 
         [SetUp]
         public void SetUp()
         {
             savedMusic = PlayerPrefs.GetFloat(MusicKey, -1f);
             savedEffects = PlayerPrefs.GetFloat(EffectsKey, -1f);
+            savedVibration = PlayerPrefs.GetInt("Vibration", 1);
+            savedBatterySaver = PlayerPrefs.GetInt("BatterySaver", 0);
             ProgressFileScope.StartEmpty();
         }
 
@@ -31,6 +35,8 @@ namespace TemporalEcho.Tests
         {
             Restore(MusicKey, savedMusic);
             Restore(EffectsKey, savedEffects);
+            PlayerPrefs.SetInt("Vibration", savedVibration);
+            PlayerPrefs.SetInt("BatterySaver", savedBatterySaver);
             ProgressFileScope.StartEmpty();
         }
 
@@ -162,7 +168,7 @@ namespace TemporalEcho.Tests
         }
 
         [UnityTest]
-        public IEnumerator BothSlidersChangeAndKeepTheirOwnVolume([Values("MainMenu", "Level_9")] string scene)
+        public IEnumerator SettingsChangeAndKeepTheirValues([Values("MainMenu", "Level_9")] string scene)
         {
             yield return SceneManager.LoadSceneAsync(scene);
             yield return null;
@@ -171,7 +177,7 @@ namespace TemporalEcho.Tests
                 Find("PauseButton").GetComponent<Button>().onClick.Invoke();
             }
 
-            Find("AudioButton").GetComponent<Button>().onClick.Invoke();
+            Find("SettingsButton").GetComponent<Button>().onClick.Invoke();
             yield return null;
             var music = Find("MusicVolumeSlider").GetComponent<Slider>();
             var effects = Find("EffectsVolumeSlider").GetComponent<Slider>();
@@ -183,10 +189,51 @@ namespace TemporalEcho.Tests
             Assert.That(Text(Find("ValueLabel")), Is.EqualTo("30%"));
             Assert.That(Text(Find("EffectsValueLabel")), Is.EqualTo("60%"));
 
-            GameObject panel = Find("AudioSettingsPanel");
-            panel.transform.Find("BackButton").GetComponent<Button>().onClick.Invoke();
+            foreach (string key in new[] { "Vibration", "BatterySaver" })
+            {
+                var toggle = Find(key + "Toggle").GetComponent<Toggle>();
+                var knob = (RectTransform)toggle.transform.Find("Track/Knob");
+                bool before = toggle.isOn;
+                float side = knob.anchoredPosition.x;
+                toggle.isOn = !before;
+                Assert.That(PlayerPrefs.GetInt(key), Is.EqualTo(before ? 0 : 1));
+                Assert.That(knob.anchoredPosition.x, Is.EqualTo(-side).Within(0.01f), "The knob moves to the other side.");
+            }
+
+            GameObject panel = Find("SettingsPanel");
+            panel.transform.Find("Card/BackButton").GetComponent<Button>().onClick.Invoke();
             Assert.That(panel.activeSelf, Is.False);
             Time.timeScale = 1f;
+        }
+
+        [UnityTest]
+        public IEnumerator ResettingProgressAsksFirstAndClearsEverything()
+        {
+            Record("Level_1", 9.5f);
+            SetLastPlayed(2);
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            Press("SettingsButton");
+            Press("ResetProgressButton");
+            Assert.That(Find("ResetConfirmation").activeInHierarchy, Is.True);
+            Press("CancelResetButton");
+            Assert.That(Find("ResetConfirmation").activeSelf, Is.False);
+            Assert.That(Completed("Level_1"), Is.True, "Cancelling keeps the progress.");
+
+            Press("ResetProgressButton");
+            Press("ConfirmResetButton");
+            yield return null;
+            yield return null;
+            Assert.That(Completed("Level_1"), Is.False);
+            Assert.That(Text(Find("StartButton_Label")), Is.EqualTo("START"));
+            Assert.That(Find("SettingsPanel").activeSelf, Is.False);
+            ProgressFileScope.Reload();
+            Assert.That(Completed("Level_1"), Is.False, "The old progress does not come back after a restart.");
+        }
+
+        private static void Press(string button)
+        {
+            Find(button).GetComponent<Button>().onClick.Invoke();
         }
 
         private static Vector2 Swipe(float degrees, float length)

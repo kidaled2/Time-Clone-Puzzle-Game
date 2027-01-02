@@ -11,7 +11,7 @@ namespace TemporalEcho.Tests
 {
     public class LevelSelectPagingTests
     {
-        private const int LevelsPerPage = 15;
+        private const int LevelsPerPage = 10;
 
         [UnityTest]
         public IEnumerator EveryBuildLevelHasAButtonOnItsPageAndArrowsMatchPageCount()

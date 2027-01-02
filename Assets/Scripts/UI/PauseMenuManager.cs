@@ -11,7 +11,7 @@ namespace TimeClone.UI
 
         private bool IsPaused => pauseMenuPanel != null && pauseMenuPanel.activeSelf;
 
-        /// <summary>The back button closes the audio panel, resumes or pauses.</summary>
+        /// <summary>The back button closes the settings, resumes or pauses.</summary>
         private void Update()
         {
             if (!BackButton.WasPressedThisFrame)
@@ -25,10 +25,10 @@ namespace TimeClone.UI
                 return;
             }
 
-            MusicVolumeControl audioControl = pauseMenuPanel.GetComponentInChildren<MusicVolumeControl>();
-            if (audioControl != null && audioControl.IsOpen)
+            SettingsPanel settings = pauseMenuPanel.GetComponentInChildren<SettingsPanel>();
+            if (settings != null && settings.IsOpen)
             {
-                audioControl.Hide();
+                settings.GoBack();
             }
             else
             {
