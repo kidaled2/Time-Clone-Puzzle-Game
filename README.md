@@ -63,7 +63,7 @@ The challenge is planning: what each recording must do, how long it must wait an
 
 <table>
   <tr>
-    <td width="50%"><img src="Media/Screenshots/laboratory.jpg" alt="A laboratory level with a ramp, a crate and a clone"></td>
+    <td width="50%"><img src="Media/Screenshots/laboratory.jpg" alt="A laboratory level with a ramp, a crate and two clones"></td>
     <td width="50%"><img src="Media/Screenshots/city.jpg" alt="A neon city level with plates, doors and two clones"></td>
   </tr>
   <tr>

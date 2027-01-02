@@ -378,7 +378,7 @@ class Level:
                     yield x, z
 
 
-def terrain(b, height, colour, level=None, trench=None):
+def terrain(b, height, colour, level=None, trench=None, trench_depth=0.32):
     """Ground sheet: fine near the board, coarse elsewhere, with pits under collapsing tiles."""
     cx, cz = (level.cx, level.cz) if level else (0.0, 0.0)
     box = (level.x0 - 1.5, level.x1 + 1.5, level.z0 - 1.5, level.z1 + 1.5) if level else (0, 0, 0, 0)
@@ -412,7 +412,7 @@ def terrain(b, height, colour, level=None, trench=None):
         for c in level.collapse:
             pits[c] = 1.5
         for c in trench or ():
-            pits[c] = 0.32
+            pits[c] = trench_depth
     for i in range(-44, 44):
         for j in range(-44, 44):
             x, z = i * 0.5, j * 0.5
@@ -1018,6 +1018,41 @@ def lab_props(b):
         b.light(x, 4.2, z, rgb("e2eeff"), 0.42, 8.5)
 
 
+def floor_fan(b, x, z):
+    """Ventilation shaft for cells nobody can enter: steel plate, round opening, angled blades over a dark shaft."""
+    F = GROUND_Y
+    plate, lip, blade, shaft = rgb("56647b"), rgb("a9b6c8"), rgb("8b99af"), rgb("2a3446")
+    n, hole, half = 32, 0.385, 0.485
+    o = np.array([x, F, z])
+
+    def at(a, r, y=0.0):
+        return o + [math.cos(a) * r, y, math.sin(a) * r]
+
+    def edge(a):
+        return at(a, half / max(abs(math.cos(a)), abs(math.sin(a))), 0.012)
+
+    for i in range(n):
+        a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+        inward = [-np.array([math.cos(a), 0, math.sin(a)]) for a in (a0, a1)]
+        b.quad(at(a0, hole, 0.012), at(a1, hole, 0.012), edge(a1), edge(a0), plate, (0, 1, 0), 9)
+        b.quad(at(a0, hole, 0.045), at(a1, hole, 0.045), at(a1, hole + 0.045, 0.045), at(a0, hole + 0.045, 0.045), lip, (0, 1, 0), 9)
+        b.quad(at(a0, hole + 0.045, 0.045), at(a1, hole + 0.045, 0.045), at(a1, hole + 0.06, 0.012), at(a0, hole + 0.06, 0.012),
+               lip * 0.7, [-inward[0], -inward[1], -inward[1], -inward[0]], 9)
+        b.quad(at(a0, hole, -0.5), at(a1, hole, -0.5), at(a1, hole, 0.045), at(a0, hole, 0.045), shaft,
+               [inward[0], inward[1], inward[1], inward[0]], 0.3, cols=[shaft * 0.3, shaft * 0.3, plate, plate])
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            b.cyl(x + sx * 0.415, F + 0.012, z + sz * 0.415, 0.028, 0.024, 0.018, lip, 8)
+    for i in range(6):
+        a = 2 * math.pi * i / 6 + 0.2
+        for k in range(3):  # each blade sweeps back and sinks towards its trailing edge
+            t0, t1 = k / 3, (k + 1) / 3
+            b.quad(at(a + t0 * 0.62, 0.085, -0.07 - t0 * 0.05), at(a + t1 * 0.62, 0.085, -0.07 - t1 * 0.05),
+                   at(a + 0.16 + t1 * 0.72, hole - 0.02, -0.07 - t1 * 0.13), at(a + 0.16 + t0 * 0.72, hole - 0.02, -0.07 - t0 * 0.13),
+                   blade * (1.12 - 0.2 * k), None, 9)
+    b.cyl(x, F - 0.14, z, 0.105, 0.09, 0.12, blade * 0.8, 16, topcol=lip)
+
+
 def lab_level(b, level):
     r = b.r
     F = GROUND_Y
@@ -1042,11 +1077,9 @@ def lab_level(b, level):
     put_board(b, level, dict(ramp_detail=ramp_slots, half=0.475, corner=0.05, jitter=0.0, mottle=0.012, checker=0.88, tile=rgb("dbe4ef"),
                              block=rgb("8492a8"), block_corner=0.05, cap=rgb("66748a"), wall_detail=vents))
     trench = [c for c in level.gaps() if level.x0 <= c[0] <= level.x1 and level.z0 <= c[1] <= level.z1]
-    terrain(b, lab_height, lab_colour, level, trench)
-    for cx, cz in trench:
-        x, z = level.rel(cx, cz)
-        for o, c in ((-0.22, rgb("7f8da4")), (0.05, LAB_VIOLET * 0.6), (0.26, rgb("5d6a80"))):
-            b.box(x + o, F - 0.30, z, 0.12, 0.10, 1.0, c)
+    terrain(b, lab_height, lab_colour, level, trench, 0.55)
+    for c in trench:
+        floor_fan(b, *level.rel(*c))
     # Plate seams continue the board's grid across the whole room.
     for k in range(-24, 25):
         for m in range(-24, 24):

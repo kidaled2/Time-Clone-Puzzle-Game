@@ -246,7 +246,15 @@ public static class UiBuilder
     private static void StyleCloneCounter(Transform panel)
     {
         var counter = new SerializedObject(panel.GetComponentInParent<Canvas>(true).GetComponentInChildren<CloneCounterUI>(true));
-        int slots = Mathf.Max(2, counter.FindProperty("maxDisplayIcons").intValue);
+        int slots = counter.FindProperty("maxDisplayIcons").intValue;
+        var level = Object.FindFirstObjectByType<LevelResetManager>(FindObjectsInactive.Include);
+        var config = level != null ? new SerializedObject(level).FindProperty("levelConfig").objectReferenceValue as LevelConfig : null;
+        if (config != null)
+        {
+            slots = Mathf.Min(slots, config.maxTurns - 1);
+        }
+
+        slots = Mathf.Max(2, slots);
         counter.FindProperty("colorAvailable").colorValue = new Color(1f, 0.46f, 0.90f);
         counter.FindProperty("colorUsed").colorValue = new Color(1f, 1f, 1f, 0.2f);
         counter.ApplyModifiedPropertiesWithoutUndo();
@@ -287,12 +295,16 @@ public static class UiBuilder
             text.SetParent(chip, false);
         }
 
-        Place((RectTransform)chip, Vector2.zero, new Vector2(Margin, Margin), new Vector2(520f, 76f));
+        // A lock with more than one chord also lists their order on a second line.
+        var ringLock = Object.FindFirstObjectByType<ResonanceLock>(FindObjectsInactive.Include);
+        bool twoLines = ringLock != null && new SerializedObject(ringLock).FindProperty("sequence").arraySize > 1;
+        Vector2 size = twoLines ? new Vector2(624f, 108f) : new Vector2(540f, 76f);
+        Place((RectTransform)chip, Vector2.zero, new Vector2(Margin, Margin), size);
         StyleChip(chip);
         Image icon = EnsureIcon(chip, "Ring", new Color(1f, 0.46f, 0.90f), 40f);
         Place(icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(24f, 0f), Vector2.one * 40f);
         TextMeshProUGUI label = StyleText(chip.Find("ChordScore"), 27f, LightText, TextAlignmentOptions.MidlineLeft);
-        Place(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(80f, 0f), new Vector2(430f, 40f));
+        Place(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(80f, 0f), new Vector2(size.x - 110f, size.y - 20f));
     }
 
     private static void StylePlanningCard(Transform card)

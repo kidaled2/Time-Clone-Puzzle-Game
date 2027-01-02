@@ -2481,7 +2481,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
   m_AnchoredPosition: {x: 80, y: 0}
-  m_SizeDelta: {x: 430, y: 40}
+  m_SizeDelta: {x: 430, y: 56}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!1 &173549635
 GameObject:
@@ -3525,7 +3525,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
   m_AnchoredPosition: {x: 30, y: -13}
-  m_SizeDelta: {x: 144, y: 44}
+  m_SizeDelta: {x: 96, y: 44}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!114 &271518206
 MonoBehaviour:
@@ -13962,7 +13962,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 32, y: 32}
-  m_SizeDelta: {x: 520, y: 76}
+  m_SizeDelta: {x: 540, y: 76}
   m_Pivot: {x: 0, y: 0}
 --- !u!114 &1292905044
 MonoBehaviour:
@@ -18116,7 +18116,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 254, y: -32}
-  m_SizeDelta: {x: 228, y: 100}
+  m_SizeDelta: {x: 180, y: 100}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1641256146
 MonoBehaviour:
