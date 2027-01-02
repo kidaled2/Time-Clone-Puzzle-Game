@@ -35,7 +35,7 @@ public static class EnvironmentArtBuilder
         SaveMesh(BuildBevelBox("TileBevel", new Vector3(1f, 0.1f, 1f), 0.03f, new Vector3(1f, 0.1f, 1f)), MeshFolder + "/TileBevel.asset");
         SaveMesh(BuildBevelBox("WallBevel", Vector3.one, 0.045f, Vector3.one), MeshFolder + "/WallBevel.asset");
         SaveMesh(BuildBevelBox("UpperFloorCenterBevel", new Vector3(0.82f, 0.12f, 0.82f), 0.025f, new Vector3(0.82f, 0.12f, 0.82f)), MeshFolder + "/UpperFloorCenterBevel.asset");
-        SaveMesh(BuildBevelBox("RampBevel", new Vector3(0.9f, 0.1f, 1.5f), 0.03f, new Vector3(0.9f, 0.1f, 1.5f)), MeshFolder + "/RampBevel.asset");
+        SaveMesh(BuildRamp(), MeshFolder + "/RampSolid.asset");
         WriteTileDetailTexture();
         WriteRampStepsTexture();
         AssetDatabase.SaveAssets();
@@ -403,6 +403,39 @@ public static class EnvironmentArtBuilder
         uvs.Add(new Vector2(u0, bottomY));
         AddOutwardTriangle(vertices, triangles, start, start + 1, start + 2, normal);
         AddOutwardTriangle(vertices, triangles, start, start + 2, start + 3, normal);
+    }
+
+    /// <summary>A solid one-cell ramp climbing along +Z, with the same outline as put_ramp in build_backdrops.py.</summary>
+    private static Mesh BuildRamp()
+    {
+        const float half = 0.495f;
+        const float back = -0.49f;
+        const float low = 0.025f;
+        const float high = 1.01f;
+        Vector3 a = new Vector3(-half, 0f, back);
+        Vector3 b = new Vector3(half, 0f, back);
+        Vector3 c = new Vector3(half, 0f, half);
+        Vector3 d = new Vector3(-half, 0f, half);
+        Vector3 e = a + (Vector3.up * low);
+        Vector3 f = b + (Vector3.up * low);
+        Vector3 g = c + (Vector3.up * high);
+        Vector3 h = d + (Vector3.up * high);
+        var corners = new[] { e, h, g, f, a, e, f, b, b, f, g, c, c, g, h, d, d, h, e, a };
+        var uvs = new Vector2[corners.Length];
+        var triangles = new List<int>();
+        for (int i = 0; i < corners.Length; i += 4)
+        {
+            triangles.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+            uvs[i + 1] = Vector2.up;
+            uvs[i + 2] = Vector2.one;
+            uvs[i + 3] = Vector2.right;
+        }
+
+        var mesh = new Mesh { name = "RampSolid", vertices = corners, uv = uvs, triangles = triangles.ToArray() };
+        mesh.RecalculateNormals();
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        return mesh;
     }
 
     /// <summary>

@@ -299,7 +299,7 @@ public static class BackdropBuilder
     private static string DescribeLevel(Scene scene)
     {
         var groups = new SortedDictionary<string, List<string>>();
-        foreach (string key in new[] { "tiles", "walls", "uppers", "collapse", "objects" })
+        foreach (string key in new[] { "tiles", "walls", "uppers", "collapse", "objects", "ramps" })
         {
             groups[key] = new List<string>();
         }
@@ -341,11 +341,19 @@ public static class BackdropBuilder
                             continue;
                         }
 
-                        kind = "objects";
+                        kind = source.name.StartsWith("Ramp_") ? "ramps" : "objects";
                         break;
                 }
 
                 Vector3 p = t.position;
+                if (kind == "ramps")
+                {
+                    // Ramps climb along their forward axis, so the ground needs their heading too.
+                    groups[kind].Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "[{0:0.###},{1:0.###},{2:0.###},{3:0}]",
+                        p.x, p.y, p.z, Mathf.Repeat(Mathf.Round(t.eulerAngles.y), 360f)));
+                    continue;
+                }
+
                 groups[kind].Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "[{0:0.###},{1:0.###},{2:0.###}]", p.x, p.y, p.z));
             }
         }
@@ -495,6 +503,25 @@ public static class BackdropBuilder
         renderer.receiveShadows = true;
         renderer.lightProbeUsage = LightProbeUsage.Off;
         renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+
+        // The ground contains the solid ramps as well; the prefab's own model only casts their shadow.
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            foreach (RampTile ramp in root.GetComponentsInChildren<RampTile>(true))
+            {
+                foreach (MeshRenderer piece in ramp.transform.parent.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (piece.name == "Ramp_Visual")
+                    {
+                        piece.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                    }
+                    else
+                    {
+                        piece.enabled = false;
+                    }
+                }
+            }
+        }
 
         GameObject combined = FindRoot(scene, "StaticFloor_Combined");
         if (combined != null)

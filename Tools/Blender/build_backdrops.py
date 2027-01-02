@@ -362,7 +362,8 @@ class Level:
         self.uppers = {cell(q) for q in data["uppers"]}
         self.collapse = {cell(q) for q in data["collapse"]}
         self.tiles = {cell(q) for q in data["tiles"]} - self.walls - self.collapse
-        self.objects = {cell(q) for q in data["objects"]}
+        self.ramps = {cell(q): q[3] for q in data.get("ramps", [])}
+        self.objects = {cell(q) for q in data["objects"]} | set(self.ramps)
         self.solid = self.tiles | self.walls | self.collapse
         xs, zs = [c[0] for c in self.solid], [c[1] for c in self.solid]
         self.x0, self.x1, self.z0, self.z1 = min(xs), max(xs), min(zs), max(zs)
@@ -482,6 +483,65 @@ def solid(b, x, z, rings, shape, col, top, mottle, seg=0.34):
         b.tri([(x, y, z), inner[i], inner[j]], up, top, cols=[top, top * ti[i], top * ti[j]])
 
 
+def put_ramp(b, x, z, yaw, s, r):
+    """A solid ramp from the floor to an upper block: block-coloured body, tile-coloured treads and a groove on each."""
+    a = math.radians(yaw)
+    ca, sa = math.cos(a), math.sin(a)
+
+    def P(u, v, y):  # u to the right, v uphill
+        return np.array([x + u * ca + v * sa, y, z - u * sa + v * ca])
+
+    def N(u, v, y):
+        return norm((u * ca + v * sa, y, -u * sa + v * ca))
+
+    half, v0, v1, lift = 0.495, -0.49, 0.495, 0.03
+    Y = lambda v: 0.515 + v
+    up = N(0, -1, 1)
+    block = s["block"]
+    foot = GROUND_Y - 0.05
+
+    def slope(u0, u1, va, vb, col):
+        b.quad(P(u0, va, Y(va)), P(u1, va, Y(va)), P(u1, vb, Y(vb)), P(u0, vb, Y(vb)), col, up, 0.25)
+
+    # Only the parts of the slope that show: a rail on each side here, the joints between the treads below.
+    for side in (-1, 1):
+        slope(min(side * 0.38, side * half), max(side * 0.38, side * half), v0, v1 + 0.02, block * 1.1)
+    b.quad(P(-half, v0, foot), P(half, v0, foot), P(half, v0, Y(v0)), P(-half, v0, Y(v0)), block, N(0, -1, 0), 0.3)
+    for side in (-1, 1):
+        u = side * half
+        n = N(side, 0, 0)
+        for k in range(5):  # strips keep the baked shading even along the slope
+            va, vb = v0 + (v1 - v0) * k / 5, v0 + (v1 - v0) * (k + 1) / 5
+            ta, tb = (1 + r.uniform(-s["mottle"], s["mottle"]) for _ in range(2))
+            b.quad(P(u, va, foot), P(u, vb, foot), P(u, vb, Y(vb)), P(u, va, Y(va)), block, n, 0.3,
+                   cols=[block * ta, block * tb, block * tb, block * ta])
+    count, pitch, j = 5, 0.194, s["jitter"]
+    for k in range(count):
+        va = v0 + 0.012 + k * pitch
+        vb = va + pitch - 0.02
+        tone = s["tile"] * (1.0 if k % 2 else s["checker"]) * r.uniform(0.97, 1.03)
+        w = 0.405
+        slope(-0.40, 0.40, vb - 0.003, vb + 0.023 if k < count - 1 else v1 + 0.02, block * 0.8)
+        low = [(-w, va), (w, va), (w, vb), (-w, vb)]
+        low = [(u * (1 + r.uniform(-j, j)), v) for u, v in low]
+        mid = (va + vb) / 2
+        top = [(u * 0.965, mid + (v - mid) * 0.84) for u, v in low]
+        L = [P(u, v, Y(v)) for u, v in low]
+        T = [P(u, v, Y(v)) + up * lift for u, v in top]
+        m = [1 + r.uniform(-s["mottle"], s["mottle"]) for _ in range(4)]
+        b.quad(*T, tone, up, 0.3, cols=[tone * q for q in m])
+        for i, out in enumerate((N(0, -1, 0), N(1, 0, 0), N(0, 1, 0.2), N(-1, 0, 0))):
+            q = (i + 1) % 4
+            b.quad(L[i], L[q], T[q], T[i], tone * 0.85, norm(out + up), 0.4)
+        if 0 < k < count - 1:  # an arrow cut into the middle treads points uphill
+            g = up * (lift + 0.003)
+            for side in (-1, 1):
+                e = [(0, 0.045), (0, 0.0), (side * 0.13, -0.05), (side * 0.13, -0.005)]
+                b.quad(*[P(u, mid + v, Y(mid + v)) + g for u, v in e], block * 0.75, up, 9)
+    if s.get("ramp_detail"):
+        s["ramp_detail"](b, P, N, Y, r)
+
+
 def put_board(b, level, style):
     """Walkable slabs and blocks set into the ground."""
     b.mode = "board"
@@ -514,6 +574,9 @@ def put_board(b, level, style):
             solid(b, x, z, [(GROUND_Y - 0.05, 1.0), (0.3, 1.0), (0.62, 1.0), (0.93, 0.99), (1.0, 0.91)], sh, c, s["cap"], s["mottle"])
             if s.get("wall_detail"):
                 s["wall_detail"](b, x, z)
+    for (cx, cz), yaw in sorted(level.ramps.items()):
+        # Its own random source: adding a ramp must not reshuffle the scenery around the board.
+        put_ramp(b, *level.rel(cx, cz), yaw, s, random.Random(cx * 31 + cz))
     b.mode = "export"
 
 
@@ -747,7 +810,13 @@ def forest_level(b, level):
         for _ in range(4):
             grass(b, x + r.uniform(-.36, .36), 1.0, z + r.uniform(-.36, .36), r.uniform(0.10, 0.2), r.choice(GREENS), 4)
 
-    put_board(b, level, dict(half=0.455, corner=0.13, jitter=0.03, mottle=0.075, checker=0.90, tile=rgb("e2dfca"),
+    def ramp_grass(b, P, N, Y, q):
+        for _ in range(9):
+            side, v = q.choice((-1, 1)), q.uniform(-.45, .45)
+            p = P(side * q.uniform(.50, .56), v, 0)
+            grass(b, p[0], GROUND_Y, p[2], q.uniform(0.10, 0.2), q.choice(GREENS), 4)
+
+    put_board(b, level, dict(ramp_detail=ramp_grass, half=0.455, corner=0.13, jitter=0.03, mottle=0.075, checker=0.90, tile=rgb("e2dfca"),
                              block=rgb("a9aea0"), block_corner=0.07, cap=rgb("93a878"), wall_detail=moss_cap))
     terrain(b, forest_height, forest_colour, level)
     # Grass grows along the outer edge of the slabs and in a few joints.
@@ -963,7 +1032,14 @@ def lab_level(b, level):
         b.box(x, 0.995, z, 0.5, 0.05, 0.5, dark, rgb("7a879c"))
         b.mode = "board"
 
-    put_board(b, level, dict(half=0.475, corner=0.05, jitter=0.0, mottle=0.012, checker=0.88, tile=rgb("dbe4ef"),
+    def ramp_slots(b, P, N, Y, q):
+        for side in (-1, 1):
+            for k in range(3):
+                v, u = 0.02 + k * 0.14, side * 0.502
+                top = Y(v) - 0.16
+                b.quad(P(u, v, 0.14), P(u, v + .06, 0.14), P(u, v + .06, top + .06), P(u, v, top), dark * .7, N(side, 0, 0), 9)
+
+    put_board(b, level, dict(ramp_detail=ramp_slots, half=0.475, corner=0.05, jitter=0.0, mottle=0.012, checker=0.88, tile=rgb("dbe4ef"),
                              block=rgb("8492a8"), block_corner=0.05, cap=rgb("66748a"), wall_detail=vents))
     trench = [c for c in level.gaps() if level.x0 <= c[0] <= level.x1 and level.z0 <= c[1] <= level.z1]
     terrain(b, lab_height, lab_colour, level, trench)
@@ -1259,7 +1335,14 @@ def city_level(b, level):
             b.box(x + sx, 0.965, z + sz, w, 0.05, dd, rgb("b7a6ff"), e=0.75)
         b.mode = "board"
 
-    put_board(b, level, dict(half=0.47, corner=0.06, jitter=0.006, mottle=0.035, checker=0.87, tile=rgb("e2deee"),
+    def ramp_lights(b, P, N, Y, q):
+        b.mode = "export"
+        for u in (-0.455, 0.455):
+            g = N(0, -1, 1) * 0.006
+            b.quad(*[P(u + du, v, Y(v)) + g for du, v in ((-.014, -.44), (.014, -.44), (.014, .44), (-.014, .44))], rgb("b7a6ff"), N(0, -1, 1), 9, e=0.75)
+        b.mode = "board"
+
+    put_board(b, level, dict(ramp_detail=ramp_lights, half=0.47, corner=0.06, jitter=0.006, mottle=0.035, checker=0.87, tile=rgb("e2deee"),
                              block=rgb("8583ae"), block_corner=0.06, cap=rgb("6d6b96"), wall_detail=cap))
     terrain(b, city_height, city_colour, level)
     # Small paving joints around the board, planters and grates where the board has gaps.
@@ -1503,7 +1586,12 @@ def volcano_level(b, level):
             s = r.uniform(0.07, 0.13)
             stone(b, x + r.uniform(-.3, .3), 1.0, z + r.uniform(-.3, .3), s, r.choice(BASALT) * 1.1)
 
-    put_board(b, level, dict(half=0.46, corner=0.09, jitter=0.022, mottle=0.06, checker=0.88, tile=rgb("ddd5d3"),
+    def ramp_rubble(b, P, N, Y, q):
+        for _ in range(6):
+            p, size = P(q.choice((-1, 1)) * q.uniform(.50, .58), q.uniform(-.4, .4), 0), q.uniform(0.07, 0.13)
+            stone(b, p[0], GROUND_Y + size * 0.3, p[2], size, q.choice(BASALT) * 1.1)
+
+    put_board(b, level, dict(ramp_detail=ramp_rubble, half=0.46, corner=0.09, jitter=0.022, mottle=0.06, checker=0.88, tile=rgb("ddd5d3"),
                              block=rgb("766a74"), block_corner=0.06, cap=rgb("5d535d"), wall_detail=chips))
     pools = [c for c in level.gaps() if r.random() < 0.34 and not any((c[0] + i, c[1] + j) in level.collapse for i in (-1, 0, 1) for j in (-1, 0, 1))]
     terrain(b, volcano_height, volcano_colour, level, pools)
